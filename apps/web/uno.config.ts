@@ -6,6 +6,12 @@ import {
 } from 'unocss'
 
 export default defineConfig({
+  content: {
+    filesystem: [
+      'src/**/*.{js,ts,jsx,tsx,mdx}',
+      '../../packages/*/src/**/*.{js,ts,jsx,tsx}',
+    ],
+  },
   presets: [
     presetWind4(),
     presetIcons(),
