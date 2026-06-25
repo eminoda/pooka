@@ -11,8 +11,9 @@
     "build": "turbo build",
     "typecheck": "turbo typecheck",
     "test": "turbo test",
+    "e2e": "pnpm build && playwright test",
     "lint": "turbo lint",
-    "check": "pnpm typecheck && pnpm test && pnpm build"
+    "check": "pnpm typecheck && pnpm test && pnpm e2e"
   },
   "devDependencies": {
     "@playwright/test": "^1.61.1",

@@ -16,12 +16,15 @@
 6. [Runtime State 与 Mutation](./protocols/runtime-state.md)
 7. [技术栈与工程约束](./engineering/technology-stack.md)
 8. [MVP 文件存储](./engineering/file-storage.md)
+9. [MVP 实现一致性复核](./implementation-status.md)
+10. [MVP 后项目全景 Roadmap](./roadmap/product-roadmap.md)
 
 ## 2. 目录职责
 
 ```text
 docs/design/
 ├─ README.md
+├─ implementation-status.md   # 设计与 MVP 实现的一致性复核
 ├─ architecture/
 │  ├─ system-overview.md       # 分层、依赖方向、数据所有权和安全边界
 │  ├─ page-document.md         # AST、Node、Patch、Transaction、版本迁移
@@ -30,9 +33,11 @@ docs/design/
 ├─ protocols/
 │  ├─ tool-api.md              # AI 可调用的 Tool 协议
 │  └─ runtime-state.md         # RuntimeState 与 Mutation 协议
-└─ engineering/
+├─ engineering/
    ├─ technology-stack.md      # Next.js、AI SDK、UnoCSS、TanStack 与测试
    └─ file-storage.md          # MVP 服务端文件存储
+└─ roadmap/
+   └─ product-roadmap.md       # MVP 后项目全景 Todo List
 ```
 
 ### architecture

@@ -20,6 +20,13 @@ pnpm dev
 
 打开 [http://localhost:3000](http://localhost:3000)。
 
+不配置模型密钥时，系统会启用本地 MVP Agent。接入真实模型时创建 `.env.local`：
+
+```bash
+AI_GATEWAY_API_KEY=your_vercel_ai_gateway_key
+AI_MODEL=openai/gpt-4.1-mini
+```
+
 当前页面演示了可运行的 CRUD 架构切片：
 
 - PageDocument 驱动 React Renderer。
@@ -56,6 +63,8 @@ packages/
 ├─ runtime-core/           # Runtime Store、Action、Binding 与 Data
 ├─ capability-core/        # Capability 与 Policy 门禁
 ├─ tool-core/              # Design/Runtime/Query Tool Gateway
+├─ agent-core/             # ChatMessage、AgentContext 与 Context Resolver
+├─ ai-ui/                  # AI Elements 风格的聊天与 Tool 状态组件
 └─ storage/                # StorageAdapter 与文件系统实现
 
 docs/design/               # 项目架构与程序设计
@@ -63,7 +72,7 @@ docs/design/               # 项目架构与程序设计
 
 ## MVP 进度
 
-当前阶段：**M8 — MVP 质量门禁**
+当前阶段：**MVP 已完成**
 
 ### M1 · 工程与 Document 基础
 
@@ -151,31 +160,49 @@ docs/design/               # 项目架构与程序设计
 
 ### M8 · MVP 质量门禁
 
-- [ ] Core Unit Tests
-- [ ] Renderer/Runtime Component Tests
-- [ ] Tool Integration Tests
-- [ ] Storage Tests
-- [ ] Playwright CRUD E2E
-- [ ] Playwright AI Tool Flow E2E
-- [ ] UnoCSS/shadcn/AI Elements 截图兼容测试
-- [ ] `pnpm check` 全部通过
+- [x] Core Unit Tests
+- [x] Renderer/Runtime Component Tests
+- [x] Tool Integration Tests
+- [x] Storage Tests
+- [x] Playwright CRUD E2E
+- [x] Playwright AI Tool Flow E2E
+- [x] UnoCSS/shadcn/AI Elements 截图兼容测试
+- [x] `pnpm check` 全部通过
 
 ### M9 · MVP 交付
 
-- [ ] Quickstart 与环境变量文档
-- [ ] 架构文档与实现一致性复核
-- [ ] 完整 MVP 演示流程
-- [ ] MVP 限制与已知问题
-- [ ] MVP 完成后的项目全景 Todo List
+- [x] Quickstart 与环境变量文档
+- [x] 架构文档与实现一致性复核
+- [x] 完整 MVP 演示流程
+- [x] MVP 限制与已知问题
+- [x] MVP 完成后的项目全景 Todo List
 
 ## 下一阶段
 
 当前优先级：
 
-1. 补齐 Renderer、Runtime、Tool 与 Storage 自动化测试。
-2. 建立 Playwright CRUD 与 AI Tool E2E。
-3. 增加 UnoCSS、AI UI 和编辑器布局截图兼容检查。
-4. 保持 `pnpm check` 全部通过。
+1. 从全景 Roadmap 的 P1 产品化基础开始，建立正式工作区与持久化模型。
+2. 扩充 P2 后管组件和标准页面模板。
+3. 推进 P4 Agent 评测、上下文预算和属性级 Diff 确认。
+4. 建立 P7 CI、Visual Regression 与发布自动化。
+
+## MVP 演示流程
+
+1. 运行 `pnpm dev`，打开编辑器。
+2. 在 Preview 中点击“新增用户”，提交表单，验证列表刷新、Dialog 关闭与反馈消息。
+3. 在 Chat 输入“添加手机号列”，观察 Tool 状态、revision、Transaction Diff 与 iframe Preview 同步更新。
+4. 输入“删除邮箱列”，确认高风险 Tool 后再执行。
+5. 使用顶部撤销、重做、保存、导入和导出操作验证文档生命周期。
+
+## MVP 限制
+
+- 默认文件存储和用户数据仅用于单机 MVP，不提供多用户并发、数据库事务和权限隔离。
+- 未配置 `AI_GATEWAY_API_KEY` 时只启用规则有限的本地 Agent。
+- 当前组件集聚焦标准 CRUD 页面，复杂图表、富文本、工作流和移动端编辑尚未纳入。
+- Transaction Diff 当前展示变更节点 ID，后续会升级为属性级可视化差异。
+- iframe Preview 为同源隔离，后续部署沙箱需要进一步收紧 CSP 与通信白名单。
+
+MVP 完成后的完整建设计划见 [项目全景 Roadmap](docs/design/roadmap/product-roadmap.md)。
 
 ## Design
 
