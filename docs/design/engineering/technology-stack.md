@@ -136,7 +136,15 @@ export default defineConfig({
 })
 ```
 
-Next.js 使用官方 PostCSS 集成加载 UnoCSS。PostCSS 只是 Next.js 构建接入方式，UnoCSS 仍然按照 extractor、rules 和 preset 按需生成样式。
+Next.js 使用 PostCSS 集成加载 UnoCSS。PostCSS 只是 Next.js 构建接入方式，UnoCSS 仍然按照 extractor、rules 和 preset 按需生成样式。
+
+当前 Next.js 15 的 PostCSS 配置加载器使用 CommonJS `require` 加载插件，而 `@unocss/postcss` 的 CommonJS 入口导出为 `{ default }`。工程通过 `apps/web/postcss-unocss.cjs` 做一层最小兼容桥接：
+
+```js
+module.exports = require('@unocss/postcss').default
+```
+
+该文件只修正模块导出形状，不改变 UnoCSS 配置或生成逻辑。升级 Next.js 或 UnoCSS 时必须重新验证是否仍需要此桥接。
 
 ### 5.1 类名提取约束
 

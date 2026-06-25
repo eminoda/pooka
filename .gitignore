@@ -1,0 +1,12 @@
+node_modules/
+.pnpm-store/
+.turbo/
+.next/
+dist/
+coverage/
+.data/
+*.tsbuildinfo
+.env
+.env.local
+playwright-report/
+test-results/
