@@ -5,6 +5,8 @@ import {
   findNode,
 } from '@pooka/document-core'
 import { pageDocumentSchema, type PageDocument } from '@pooka/protocol'
+import { Button } from '@pooka/ui/components/button'
+import { Input } from '@pooka/ui/components/input'
 import {
   Download,
   GripVertical,
@@ -181,46 +183,40 @@ export function EditorShell({ initialDocument }: EditorShellProps) {
           </div>
 
           <div className="flex gap-2">
-            <button
-              className="focus-ring inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium disabled:opacity-50"
+            <Button
               disabled={!history.canUndo}
               onClick={handleUndo}
-              type="button"
+              variant="secondary"
             >
               <Undo2 size={16} />
               撤销
-            </button>
-            <button
-              className="focus-ring inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium disabled:opacity-50"
+            </Button>
+            <Button
               disabled={!history.canRedo}
               onClick={handleRedo}
-              type="button"
+              variant="secondary"
             >
               <Redo2 size={16} />
               重做
-            </button>
-            <button
-              className="focus-ring inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
+            </Button>
+            <Button
               onClick={handleAddColumn}
-              type="button"
             >
               <Plus size={16} />
               添加列
-            </button>
-            <button
-              className="focus-ring inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
+            </Button>
+            <Button
               disabled={(table?.children?.length ?? 0) <= 1}
               onClick={handleRemoveLastColumn}
-              type="button"
+              variant="secondary"
             >
               <Trash2 size={16} />
               删除末列
-            </button>
-            <button
-              className="focus-ring inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium"
+            </Button>
+            <Button
               disabled={saveState === 'saving'}
               onClick={handleSave}
-              type="button"
+              variant="secondary"
             >
               <Save size={16} />
               {saveState === 'saving'
@@ -228,18 +224,17 @@ export function EditorShell({ initialDocument }: EditorShellProps) {
                 : saveState === 'saved'
                   ? '已保存'
                   : saveState === 'error'
-                    ? '保存失败'
-                    : '保存'}
-            </button>
-            <button
-              className="focus-ring inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium"
+                  ? '保存失败'
+                  : '保存'}
+            </Button>
+            <Button
               onClick={() => importRef.current?.click()}
-              type="button"
+              variant="secondary"
             >
               <Upload size={16} />
               导入
-            </button>
-            <input
+            </Button>
+            <Input
               accept="application/json"
               className="hidden"
               onChange={(event) => {
@@ -250,14 +245,13 @@ export function EditorShell({ initialDocument }: EditorShellProps) {
               ref={importRef}
               type="file"
             />
-            <button
-              className="focus-ring inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium"
+            <Button
               onClick={handleExport}
-              type="button"
+              variant="secondary"
             >
               <Download size={16} />
               导出
-            </button>
+            </Button>
           </div>
         </header>
 

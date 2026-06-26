@@ -1,4 +1,6 @@
 import type { UIMessage, UIMessagePart } from 'ai'
+import { Button } from '@pooka/ui/components/button'
+import { Textarea } from '@pooka/ui/components/textarea'
 import {
   Bot,
   CheckCircle2,
@@ -113,13 +115,14 @@ function ToolInvocation({
         <p className="mb-0 text-destructive">{String(part.errorText)}</p>
       ) : null}
       {confirmationRequired && onConfirmTool ? (
-        <button
-          className="focus-ring mt-2 rounded-md bg-destructive px-2 py-1 text-white"
+        <Button
+          className="mt-2"
           onClick={() => onConfirmTool(toolName, part.input)}
-          type="button"
+          size="sm"
+          variant="destructive"
         >
           确认执行高风险操作
-        </button>
+        </Button>
       ) : null}
     </div>
   )
@@ -148,8 +151,8 @@ export function PromptInput({
   }
   return (
     <form className="border-t border-border p-3" onSubmit={submit}>
-      <textarea
-        className="focus-ring min-h-22 w-full resize-none rounded-lg border border-border bg-surface p-3 text-sm"
+      <Textarea
+        className="min-h-22 resize-none"
         onChange={(event) => onChange(event.target.value)}
         placeholder="描述你想修改的页面…"
         value={value}
@@ -157,23 +160,23 @@ export function PromptInput({
       <div className="mt-2 flex items-center justify-between">
         <span className="text-xs text-muted-foreground">支持流式 Tool</span>
         {streaming ? (
-          <button
-            className="focus-ring inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-sm"
+          <Button
             onClick={onStop}
-            type="button"
+            size="sm"
+            variant="secondary"
           >
             <Square size={13} />
             停止
-          </button>
+          </Button>
         ) : (
-          <button
-            className="focus-ring inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-sm text-primary-foreground disabled:opacity-50"
+          <Button
             disabled={disabled || !value.trim()}
+            size="sm"
             type="submit"
           >
             <Send size={13} />
             发送
-          </button>
+          </Button>
         )}
       </div>
     </form>

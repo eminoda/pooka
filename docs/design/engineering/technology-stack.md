@@ -104,14 +104,14 @@ Pooka AgentStream ↔ AI SDK Data Stream
 
 禁止把 `UIMessage` 直接作为长期文件存储格式。
 
-AI Elements 放在 `packages/ai-ui` 中封装。业务页面不应散落直接修改的第三方组件副本，以便后续统一升级和兼容处理。
+AI Elements 放在 `packages/ai-ui` 中封装。shadcn 官方 CLI 安装的本地组件源码放在 `packages/ui/src/components`，作为 Editor Shell、React Renderer 和 AI UI 的共享 UI 层。业务页面不应散落直接修改的第三方组件副本，以便后续统一升级和兼容处理。
 
 ## 5. UnoCSS 全栈策略
 
 UnoCSS 作为唯一 Utility CSS 引擎，覆盖：
 
 - Next.js Server/Client Components。
-- shadcn/ui 源码。
+- `packages/ui/src/components` 中由 shadcn 官方 CLI 安装的本地组件源码。
 - AI Elements 源码。
 - Editor Shell。
 - React Renderer。
@@ -188,7 +188,7 @@ Playwright screenshot tests
 
 1. 用 Pooka UnoCSS rule 补齐 utility。
 2. 用静态 CSS 补齐复杂样式。
-3. 在 `ui-kit`/`ai-ui` 封装层修复。
+3. 在 `packages/ui`/`packages/ai-ui` 封装层修复。
 4. 不在业务页面中散点修补。
 
 ## 6. Design Token

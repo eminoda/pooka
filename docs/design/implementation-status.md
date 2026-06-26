@@ -25,6 +25,7 @@
 | Tool Gateway | `packages/tool-core` |
 | Agent Context | `packages/agent-core` |
 | AI UI | `packages/ai-ui` |
+| UI Primitives | `packages/ui` |
 | React Renderer | `packages/renderer-react` |
 | File Storage | `packages/storage` |
 | Next.js Product App | `apps/web` |

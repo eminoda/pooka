@@ -20,6 +20,29 @@ import {
   RuntimeActionRunner,
   RuntimeStore,
 } from '@pooka/runtime-core'
+import { Badge } from '@pooka/ui/components/badge'
+import { Button } from '@pooka/ui/components/button'
+import { Card } from '@pooka/ui/components/card'
+import { Checkbox } from '@pooka/ui/components/checkbox'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@pooka/ui/components/dialog'
+import { Input } from '@pooka/ui/components/input'
+import { Label } from '@pooka/ui/components/label'
+import { NativeSelect } from '@pooka/ui/components/native-select'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@pooka/ui/components/table'
+import { Textarea } from '@pooka/ui/components/textarea'
 import {
   QueryClient,
   QueryClientProvider,
@@ -306,21 +329,21 @@ function TextNode({ node }: { node: ASTNode<TextNodeProps> }) {
 
 function ButtonNode({ node }: { node: ASTNode<ButtonNodeProps> }) {
   const { emit } = useRuntime()
-  const toneClasses = {
-    primary: 'bg-primary text-primary-foreground',
-    secondary: 'border border-border bg-surface',
-    destructive: 'bg-destructive text-white',
-  } as const
 
   return (
-    <button
-      className={`rounded-lg px-3 py-2 text-sm font-medium ${toneClasses[node.props.tone]}`}
+    <Button
       data-action-id={node.props.actionId}
       onClick={() => emit('button.click', node.id, {})}
-      type="button"
+      variant={
+        node.props.tone === 'primary'
+          ? 'default'
+          : node.props.tone === 'destructive'
+            ? 'destructive'
+            : 'secondary'
+      }
     >
       {node.props.label}
-    </button>
+    </Button>
   )
 }
 
@@ -346,21 +369,15 @@ function FormNode({ node }: { node: ASTNode<FormNodeProps> }) {
         <NodeRenderer key={child.id} node={child} />
       ))}
       <div className="flex justify-end">
-        <button
-          className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-          disabled={submitting}
-          type="submit"
-        >
+        <Button disabled={submitting} type="submit">
           {submitting ? '提交中...' : node.props.submitLabel}
-        </button>
+        </Button>
       </div>
     </form>
   )
 }
 
 function FieldNode({ node }: { node: ASTNode<FieldNodeProps> }) {
-  const inputClass =
-    'w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm'
   const common = {
     id: node.id,
     name: node.props.name,
@@ -371,9 +388,8 @@ function FieldNode({ node }: { node: ASTNode<FieldNodeProps> }) {
   switch (node.props.valueType) {
     case 'textarea':
       control = (
-        <textarea
+        <Textarea
           {...common}
-          className={inputClass}
           placeholder={node.props.placeholder}
           rows={3}
         />
@@ -381,30 +397,28 @@ function FieldNode({ node }: { node: ASTNode<FieldNodeProps> }) {
       break
     case 'select':
       control = (
-        <select {...common} className={inputClass}>
+        <NativeSelect {...common}>
           {(node.props.options ?? []).map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       )
       break
     case 'boolean':
       control = (
-        <input
+        <Checkbox
           id={node.id}
           name={node.props.name}
-          type="checkbox"
           value="true"
         />
       )
       break
     default:
       control = (
-        <input
+        <Input
           {...common}
-          className={inputClass}
           placeholder={node.props.placeholder}
           type={
             node.props.valueType === 'number'
@@ -418,13 +432,13 @@ function FieldNode({ node }: { node: ASTNode<FieldNodeProps> }) {
   }
 
   return (
-    <label className="grid gap-1.5 text-sm" htmlFor={node.id}>
-      <span className="font-medium">
+    <Label htmlFor={node.id}>
+      <span>
         {node.props.label}
         {node.props.required ? ' *' : null}
       </span>
       {control}
-    </label>
+    </Label>
   )
 }
 
@@ -433,42 +447,29 @@ function DialogNode({ node }: { node: ASTNode<DialogNodeProps> }) {
   const open = state.ui.dialogs[node.id] ?? false
   return (
     <div>
-      <button
-        className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+      <Button
         onClick={() => emit('dialog.openRequest', node.id, {})}
-        type="button"
       >
         {node.props.triggerLabel}
-      </button>
-      {open ? (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4">
-          <div className="w-full max-w-lg rounded-xl border border-border bg-surface shadow-xl">
-            <header className="flex items-start justify-between border-b border-border px-5 py-4">
-              <div>
-                <h3 className="m-0 text-lg font-semibold">{node.props.title}</h3>
-                {node.props.description ? (
-                  <p className="mb-0 mt-1 text-sm text-muted-foreground">
-                    {node.props.description}
-                  </p>
-                ) : null}
-              </div>
-              <button
-                aria-label="关闭"
-                className="text-xl text-muted-foreground"
-                onClick={() => emit('dialog.closeRequest', node.id, {})}
-                type="button"
-              >
-                ×
-              </button>
-            </header>
-            <div className="p-5">
-              {node.children?.map((child) => (
-                <NodeRenderer key={child.id} node={child} />
-              ))}
-            </div>
-          </div>
-        </div>
-      ) : null}
+      </Button>
+      <Dialog
+        onOpenChange={(nextOpen) =>
+          emit(nextOpen ? 'dialog.openRequest' : 'dialog.closeRequest', node.id, {})
+        }
+        open={open}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{node.props.title}</DialogTitle>
+            {node.props.description ? (
+              <DialogDescription>{node.props.description}</DialogDescription>
+            ) : null}
+          </DialogHeader>
+          {node.children?.map((child) => (
+            <NodeRenderer key={child.id} node={child} />
+          ))}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
@@ -560,12 +561,7 @@ function DataTableNode({ node }: { node: ASTNode<DataTableNodeProps> }) {
       cell: ({ row }) => (
         <div className="flex gap-2">
           {actions.map((action) => (
-            <button
-              className={
-                action.tone === 'destructive'
-                  ? 'text-xs font-medium text-destructive'
-                  : 'text-xs font-medium text-primary'
-              }
+            <Button
               key={action.id}
               onClick={() =>
                 emit('table.rowAction', node.id, {
@@ -573,10 +569,11 @@ function DataTableNode({ node }: { node: ASTNode<DataTableNodeProps> }) {
                   row: row.original,
                 })
               }
-              type="button"
+              size="sm"
+              variant={action.tone === 'destructive' ? 'destructive' : 'ghost'}
             >
               {action.label}
-            </button>
+            </Button>
           ))}
         </div>
       ),
@@ -601,7 +598,7 @@ function DataTableNode({ node }: { node: ASTNode<DataTableNodeProps> }) {
   })
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border">
+    <Card className="overflow-hidden">
       <div className="flex flex-col gap-3 border-b border-border bg-muted/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="text-sm font-semibold">DataTable</div>
@@ -611,8 +608,8 @@ function DataTableNode({ node }: { node: ASTNode<DataTableNodeProps> }) {
         </div>
         <div className="flex items-center gap-2">
           {filterFeature ? (
-            <input
-              className="w-48 rounded-md border border-border bg-surface px-3 py-1.5 text-sm"
+            <Input
+              className="h-8 w-48"
               onChange={(event) => setGlobalFilter(event.target.value)}
               placeholder={
                 typeof filterFeature.config.placeholder === 'string'
@@ -623,9 +620,7 @@ function DataTableNode({ node }: { node: ASTNode<DataTableNodeProps> }) {
             />
           ) : null}
           {paginationFeature ? (
-            <span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
-              pagination
-            </span>
+            <Badge>pagination</Badge>
           ) : null}
         </div>
       </div>
@@ -641,39 +636,39 @@ function DataTableNode({ node }: { node: ASTNode<DataTableNodeProps> }) {
             数据加载失败
           </div>
         ) : null}
-        <table className="w-full border-collapse text-left text-sm">
-          <thead className="bg-muted/40">
+        <Table>
+          <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
-              <tr key={headerGroup.id}>
+              <TableRow key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
-                  <th className="border-b border-border px-4 py-3 font-medium" key={header.id}>
-                    <button
-                      className="inline-flex items-center gap-1 disabled:cursor-default"
+                  <TableHead key={header.id}>
+                    <Button
+                      className="h-auto p-0"
                       disabled={!sortingFeature || !header.column.getCanSort()}
                       onClick={header.column.getToggleSortingHandler()}
-                      type="button"
+                      variant="ghost"
                     >
                       {flexRender(header.column.columnDef.header, header.getContext())}
                       {header.column.getIsSorted() === 'asc' ? '↑' : null}
                       {header.column.getIsSorted() === 'desc' ? '↓' : null}
-                    </button>
-                  </th>
+                    </Button>
+                  </TableHead>
                 ))}
-              </tr>
+              </TableRow>
             ))}
-          </thead>
-          <tbody>
+          </TableHeader>
+          <TableBody>
             {table.getRowModel().rows.map((row) => (
-              <tr className="hover:bg-muted/30" key={row.id}>
+              <TableRow key={row.id}>
                 {row.getVisibleCells().map((cell) => (
-                  <td className="border-b border-border px-4 py-3 last:border-b-0" key={cell.id}>
+                  <TableCell key={cell.id}>
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </td>
+                  </TableCell>
                 ))}
-              </tr>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
 
       {paginationFeature ? (
@@ -683,11 +678,11 @@ function DataTableNode({ node }: { node: ASTNode<DataTableNodeProps> }) {
             {table.getPageCount()} 页
           </span>
           <div className="flex items-center gap-2">
-            <label className="text-muted-foreground" htmlFor={`${node.id}-page-size`}>
+            <Label className="text-muted-foreground" htmlFor={`${node.id}-page-size`}>
               每页
-            </label>
-            <select
-              className="rounded-md border border-border bg-surface px-2 py-1"
+            </Label>
+            <NativeSelect
+              className="h-8"
               id={`${node.id}-page-size`}
               onChange={(event) => table.setPageSize(Number(event.target.value))}
               value={table.getState().pagination.pageSize}
@@ -697,26 +692,26 @@ function DataTableNode({ node }: { node: ASTNode<DataTableNodeProps> }) {
                   {pageSize}
                 </option>
               ))}
-            </select>
-            <button
-              className="rounded-md border border-border bg-surface px-2 py-1 disabled:opacity-40"
+            </NativeSelect>
+            <Button
               disabled={!table.getCanPreviousPage()}
               onClick={() => table.previousPage()}
-              type="button"
+              size="sm"
+              variant="secondary"
             >
               上一页
-            </button>
-            <button
-              className="rounded-md border border-border bg-surface px-2 py-1 disabled:opacity-40"
+            </Button>
+            <Button
               disabled={!table.getCanNextPage()}
               onClick={() => table.nextPage()}
-              type="button"
+              size="sm"
+              variant="secondary"
             >
               下一页
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}
-    </div>
+    </Card>
   )
 }

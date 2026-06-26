@@ -23,7 +23,16 @@ pnpm dev
 不配置模型密钥时，系统会启用本地 MVP Agent。接入真实模型时创建 `.env.local`：
 
 ```bash
-AI_GATEWAY_API_KEY=your_vercel_ai_gateway_key
+# 直连 OpenAI 兼容接口（阿里云百炼、DeepSeek 等）
+AI_API_KEY=your_provider_api_key
+AI_BASE_URL=https://your-openai-compatible-endpoint/v1
+AI_MODEL=qwen-plus
+```
+
+或通过 Vercel AI Gateway：
+
+```bash
+AI_API_KEY=your_vercel_ai_gateway_key
 AI_MODEL=openai/gpt-4.1-mini
 ```
 
@@ -60,6 +69,7 @@ packages/
 ├─ protocol/               # PageDocument、Patch、Diagnostic 等协议
 ├─ document-core/          # Registry、校验、事务与文档历史
 ├─ renderer-react/         # React Node/Feature Renderer
+├─ ui/                     # shadcn 官方 CLI 安装的本地 UI 组件源码，供 Editor、Renderer、AI UI 复用
 ├─ runtime-core/           # Runtime Store、Action、Binding 与 Data
 ├─ capability-core/        # Capability 与 Policy 门禁
 ├─ tool-core/              # Design/Runtime/Query Tool Gateway
@@ -197,7 +207,7 @@ docs/design/               # 项目架构与程序设计
 ## MVP 限制
 
 - 默认文件存储和用户数据仅用于单机 MVP，不提供多用户并发、数据库事务和权限隔离。
-- 未配置 `AI_GATEWAY_API_KEY` 时只启用规则有限的本地 Agent。
+- 未配置 `AI_API_KEY` 时只启用规则有限的本地 Agent；直连 OpenAI 兼容接口时还需要配置 `AI_BASE_URL`。
 - 当前组件集聚焦标准 CRUD 页面，复杂图表、富文本、工作流和移动端编辑尚未纳入。
 - Transaction Diff 当前展示变更节点 ID，后续会升级为属性级可视化差异。
 - iframe Preview 为同源隔离，后续部署沙箱需要进一步收紧 CSP 与通信白名单。

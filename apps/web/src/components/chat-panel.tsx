@@ -2,6 +2,7 @@
 
 import { Conversation, Message, PromptInput } from '@pooka/ai-ui'
 import type { PageDocument, ToolResult } from '@pooka/protocol'
+import { Button } from '@pooka/ui/components/button'
 import { useChat } from '@ai-sdk/react'
 import { DefaultChatTransport, type UIMessage } from 'ai'
 import { RotateCcw, Sparkles } from 'lucide-react'
@@ -58,14 +59,15 @@ export function ChatPanel({
           </p>
         </div>
         {messages.length ? (
-          <button
-            className="focus-ring ml-auto grid h-8 w-8 place-items-center rounded-lg border border-border"
+          <Button
+            className="ml-auto"
             onClick={() => regenerate()}
+            size="icon"
             title="重试最后一次回答"
-            type="button"
+            variant="secondary"
           >
             <RotateCcw size={14} />
-          </button>
+          </Button>
         ) : null}
       </header>
       <Conversation>
