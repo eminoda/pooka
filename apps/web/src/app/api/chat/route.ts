@@ -8,6 +8,7 @@ import {
   createBuiltinToolRegistry,
   ToolGateway,
 } from '@pooka/tool-core'
+import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import {
   convertToModelMessages,
   createUIMessageStream,
@@ -25,6 +26,30 @@ interface ChatRequest {
   document: PageDocument
 }
 
+function resolveModel() {
+  const apiKey = process.env.AI_API_KEY
+
+  // 方式一：直连 OpenAI 兼容接口（阿里云百炼、DeepSeek 等）。
+  // 使用 openai-compatible provider，避免把未知模型误判为 OpenAI reasoning model
+  // 后产生 developer role，从而不再需要 fetch 层改写请求体。
+  if (process.env.AI_BASE_URL) {
+    const provider = createOpenAICompatible({
+      name: process.env.AI_PROVIDER_NAME ?? 'openai-compatible',
+      baseURL: process.env.AI_BASE_URL,
+      ...(apiKey ? { apiKey } : {}),
+    })
+    return provider(process.env.AI_MODEL ?? 'qwen-plus')
+  }
+
+  // 方式二：通过 Vercel AI Gateway。
+  // AI SDK 会从 AI_API_KEY 读取 Gateway key；AI_MODEL 使用 provider/model 格式。
+  if (apiKey) {
+    return process.env.AI_MODEL ?? 'openai/gpt-4.1-mini'
+  }
+
+  return null
+}
+
 export async function POST(request: Request): Promise<Response> {
   const body = (await request.json()) as ChatRequest
   const tools = createBuiltinToolRegistry()
@@ -33,7 +58,8 @@ export async function POST(request: Request): Promise<Response> {
     tools: tools.list(),
   })
 
-  if (!process.env.AI_GATEWAY_API_KEY) {
+  const model = resolveModel()
+  if (!model) {
     return createMockResponse(body)
   }
 
@@ -72,7 +98,7 @@ export async function POST(request: Request): Promise<Response> {
   )
 
   const result = streamText({
-    model: process.env.AI_MODEL ?? 'openai/gpt-4.1-mini',
+    model,
     system: [
       'You are Pooka, an assistant that edits the active PageDocument.',
       'Prefer tools over prose when the user requests a page change.',
@@ -129,7 +155,7 @@ async function createMockResponse(body: ChatRequest): Promise<Response> {
         ? result?.ok
           ? '已通过受控 Tool 完成修改。当前未配置模型密钥，因此使用本地 MVP Agent。'
           : `Tool 执行失败：${result?.error?.message ?? '未知错误'}`
-        : '当前未配置 AI_GATEWAY_API_KEY。你仍可试试“添加手机号列”或“标题修改为客户管理”，验证完整 Tool 流程。'
+        : '当前未配置 AI 密钥。请在 .env.local 中设置 AI_API_KEY；直连模式还需要 AI_BASE_URL。'
       writer.write({ type: 'text-start', id })
       writer.write({ type: 'text-delta', id, delta: text })
       writer.write({ type: 'text-end', id })
@@ -169,7 +195,7 @@ function planMockTool(
       args: { columnId: 'column_email' },
     }
   }
-  const title = text.match(/标题(?:修改为|改为|设为)\s*[“"']?(.+?)[”"']?$/)?.[1]
+  const title = text.match(/标题(?:修改为|改为|设为)\s*["“']?(.+?)["”']?$/)?.[1]
   if (title) return { name: 'page.updateTitle', args: { title } }
   return undefined
 }
