@@ -122,4 +122,101 @@ describe('ToolGateway', () => {
     )
     expect(confirmed.ok).toBe(true)
   })
+
+  it('supports generic node design tools', async () => {
+    const gateway = new ToolGateway(
+      createBuiltinToolRegistry(),
+      createBuiltinCapabilityRegistry(),
+      createBuiltinPolicyRegistry(),
+    )
+    const result = await gateway.execute(
+      {
+        id: 'call_add_button',
+        tool: 'node.add',
+        args: {
+          parentId: 'section_users',
+          node: {
+            id: 'button_export',
+            type: 'button',
+            version: 1,
+            props: {
+              label: 'Export',
+              tone: 'secondary',
+            },
+          },
+        },
+      },
+      { document: createCrudDocument() },
+    )
+
+    expect(result.ok).toBe(true)
+    expect(findNode(result.data?.document?.root ?? createCrudDocument().root, 'button_export')?.node.type).toBe('button')
+  })
+
+  it('supports document-level action and event binding tools', async () => {
+    const gateway = new ToolGateway(
+      createBuiltinToolRegistry(),
+      createBuiltinCapabilityRegistry(),
+      createBuiltinPolicyRegistry(),
+    )
+
+    const addAction = await gateway.execute(
+      {
+        id: 'call_add_action',
+        tool: 'action.add',
+        args: {
+          action: {
+            id: 'action_open_existing_dialog',
+            type: 'runtime.dialog.open',
+            version: 1,
+            input: { dialogId: 'dialog_create_user' },
+          },
+        },
+      },
+      { document: createCrudDocument() },
+    )
+
+    expect(addAction.ok).toBe(true)
+    const withAction = addAction.data?.document ?? createCrudDocument()
+
+    const addBinding = await gateway.execute(
+      {
+        id: 'call_add_binding',
+        tool: 'eventBinding.add',
+        args: {
+          eventBinding: {
+            id: 'event_open_from_table',
+            sourceNodeId: 'table_users',
+            event: 'table.rowAction',
+            actions: ['action_open_existing_dialog'],
+          },
+        },
+      },
+      { document: withAction },
+    )
+
+    expect(addBinding.ok).toBe(true)
+    expect(addBinding.data?.document?.eventBindings.some((binding) => binding.id === 'event_open_from_table')).toBe(true)
+  })
+
+  it('creates standard page templates beyond CRUD', async () => {
+    const gateway = new ToolGateway(
+      createBuiltinToolRegistry(),
+      createBuiltinCapabilityRegistry(),
+      createBuiltinPolicyRegistry(),
+    )
+
+    const result = await gateway.execute(
+      {
+        id: 'call_create_detail',
+        tool: 'page.createDetail',
+        args: { title: 'Customer Detail' },
+      },
+      { confirmed: true },
+    )
+
+    expect(result.ok).toBe(true)
+    expect(result.data?.document?.root.props.title).toBe('Customer Detail')
+    expect(result.data?.document?.root.children?.some((node) => node.type === 'grid')).toBe(true)
+  })
 })

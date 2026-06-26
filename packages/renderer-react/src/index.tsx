@@ -88,9 +88,14 @@ interface RuntimeContextValue {
   runtimeId: string
   state: ReturnType<RuntimeStore['getSnapshot']>
   emit(type: string, sourceNodeId: string, payload?: unknown): Promise<void>
+  setFormValue(formId: string, name: string, value: unknown): void
 }
 
 const RuntimeContext = createContext<RuntimeContextValue | undefined>(undefined)
+const FormContext = createContext<{
+  formId: string
+  values: Record<string, unknown>
+} | undefined>(undefined)
 
 export function PageRenderer({ document }: { document: PageDocument }) {
   const [queryClient] = useState(() => new QueryClient())
@@ -164,8 +169,20 @@ function RuntimeDocument({ document }: { document: PageDocument }) {
     }
   }
 
+  function setFormValue(formId: string, name: string, value: unknown) {
+    const currentValues = store.getSnapshot().forms[formId]?.values ?? {}
+    store.mutate({
+      type: 'form.setValues',
+      formId,
+      values: {
+        ...currentValues,
+        [name]: value,
+      },
+    })
+  }
+
   return (
-    <RuntimeContext.Provider value={{ document, runtimeId, state, emit }}>
+    <RuntimeContext.Provider value={{ document, runtimeId, state, emit, setFormValue }}>
       <NodeRenderer node={document.root} />
       <FeedbackMessages />
     </RuntimeContext.Provider>
@@ -350,21 +367,16 @@ function ButtonNode({ node }: { node: ASTNode<ButtonNodeProps> }) {
 function FormNode({ node }: { node: ASTNode<FormNodeProps> }) {
   const { emit, state } = useRuntime()
   const submitting = state.forms[node.id]?.submitting ?? false
+  const values = state.forms[node.id]?.values ?? {}
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    const values: Record<string, unknown> = Object.fromEntries(data)
-    for (const checkbox of event.currentTarget.querySelectorAll<HTMLInputElement>(
-      'input[type="checkbox"]',
-    )) {
-      values[checkbox.name] = checkbox.checked
-    }
     await emit('form.submit', node.id, { values })
   }
 
   return (
-    <form className="grid gap-4" onSubmit={handleSubmit}>
+    <FormContext.Provider value={{ formId: node.id, values }}>
+      <form className="grid gap-4" onSubmit={handleSubmit}>
       {node.children?.map((child) => (
         <NodeRenderer key={child.id} node={child} />
       ))}
@@ -373,15 +385,24 @@ function FormNode({ node }: { node: ASTNode<FormNodeProps> }) {
           {submitting ? '提交中...' : node.props.submitLabel}
         </Button>
       </div>
-    </form>
+      </form>
+    </FormContext.Provider>
   )
 }
 
 function FieldNode({ node }: { node: ASTNode<FieldNodeProps> }) {
+  const runtime = useRuntime()
+  const form = useContext(FormContext)
   const common = {
     id: node.id,
     name: node.props.name,
     required: node.props.required,
+  }
+  const value = form?.values[node.props.name]
+
+  function updateValue(nextValue: unknown) {
+    if (!form) return
+    runtime.setFormValue(form.formId, node.props.name, nextValue)
   }
 
   let control
@@ -390,14 +411,20 @@ function FieldNode({ node }: { node: ASTNode<FieldNodeProps> }) {
       control = (
         <Textarea
           {...common}
+          onChange={(event) => updateValue(event.target.value)}
           placeholder={node.props.placeholder}
           rows={3}
+          value={typeof value === 'string' ? value : value == null ? '' : String(value)}
         />
       )
       break
     case 'select':
       control = (
-        <NativeSelect {...common}>
+        <NativeSelect
+          {...common}
+          onChange={(event) => updateValue(event.target.value)}
+          value={typeof value === 'string' ? value : value == null ? '' : String(value)}
+        >
           {(node.props.options ?? []).map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
@@ -408,17 +435,32 @@ function FieldNode({ node }: { node: ASTNode<FieldNodeProps> }) {
       break
     case 'boolean':
       control = (
-        <Checkbox
-          id={node.id}
-          name={node.props.name}
-          value="true"
-        />
+        <div className="flex items-center gap-2">
+          <Checkbox
+            checked={Boolean(value)}
+            id={node.id}
+            onCheckedChange={(checked) => updateValue(Boolean(checked))}
+          />
+          <input
+            name={node.props.name}
+            type="hidden"
+            value={Boolean(value) ? 'true' : 'false'}
+          />
+        </div>
       )
       break
     default:
       control = (
         <Input
           {...common}
+          onChange={(event) =>
+            updateValue(
+              node.props.valueType === 'number'
+                ? event.target.value === ''
+                  ? ''
+                  : Number(event.target.value)
+                : event.target.value,
+            )}
           placeholder={node.props.placeholder}
           type={
             node.props.valueType === 'number'
@@ -426,6 +468,15 @@ function FieldNode({ node }: { node: ASTNode<FieldNodeProps> }) {
               : node.props.valueType === 'datetime'
                 ? 'datetime-local'
                 : node.props.valueType
+          }
+          value={
+            typeof value === 'number'
+              ? value
+              : typeof value === 'string'
+                ? value
+                : value == null
+                  ? ''
+                  : String(value)
           }
         />
       )

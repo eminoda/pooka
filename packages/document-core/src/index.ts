@@ -1,5 +1,6 @@
 export * from './builtin-definitions'
 export * from './history'
+export * from './page-templates'
 export * from './sample-document'
 export * from './registry'
 export * from './table-tools'

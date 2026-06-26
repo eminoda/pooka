@@ -25,6 +25,7 @@ import {
 } from 'react-resizable-panels'
 import { useMemo, useRef, useState } from 'react'
 import { ChatPanel } from './chat-panel'
+import { DocumentInspector } from './document-inspector'
 import { PreviewFrame } from './preview-frame'
 
 interface EditorShellProps {
@@ -175,14 +176,14 @@ export function EditorShell({ initialDocument }: EditorShellProps) {
               <span className="text-sm font-semibold">Pooka MVP</span>
             </div>
             <h1 className="m-0 text-2xl font-bold tracking-tight">
-              PageDocument 事务演示
+              PageDocument 实时演示
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              当前 revision：{document.revision} · TableColumn 是独立 AST 节点
+              当前 revision：{document.revision} · TableColumn 作为独立 AST 节点存在
             </p>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               disabled={!history.canUndo}
               onClick={handleUndo}
@@ -199,9 +200,7 @@ export function EditorShell({ initialDocument }: EditorShellProps) {
               <Redo2 size={16} />
               重做
             </Button>
-            <Button
-              onClick={handleAddColumn}
-            >
+            <Button onClick={handleAddColumn}>
               <Plus size={16} />
               添加列
             </Button>
@@ -224,8 +223,8 @@ export function EditorShell({ initialDocument }: EditorShellProps) {
                 : saveState === 'saved'
                   ? '已保存'
                   : saveState === 'error'
-                  ? '保存失败'
-                  : '保存'}
+                    ? '保存失败'
+                    : '保存'}
             </Button>
             <Button
               onClick={() => importRef.current?.click()}
@@ -275,21 +274,10 @@ export function EditorShell({ initialDocument }: EditorShellProps) {
           </Panel>
           <ResizeHandle />
           <Panel defaultSize={25} minSize={18}>
-            <aside className="panel-surface h-full overflow-hidden">
-              <div className="border-b border-border px-4 py-3">
-                <h2 className="m-0 text-sm font-semibold">
-                  Document Inspector
-                </h2>
-                <p className="m-0 mt-1 text-xs text-muted-foreground">
-                  Transaction Diff：{changedNodeIds.length
-                    ? changedNodeIds.join(', ')
-                    : '暂无变更'}
-                </p>
-              </div>
-              <pre className="m-0 max-h-[650px] overflow-auto p-4 text-xs leading-relaxed">
-                {JSON.stringify(document, null, 2)}
-              </pre>
-            </aside>
+            <DocumentInspector
+              changedNodeIds={changedNodeIds}
+              document={document}
+            />
           </Panel>
         </PanelGroup>
       </div>

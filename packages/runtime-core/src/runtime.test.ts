@@ -34,6 +34,117 @@ describe('runtime core', () => {
     expect(store.getSnapshot().ui.dialogs.dialog_user).toBe(true)
   })
 
+  it('opens dialog only when row action id matches', async () => {
+    const store = new RuntimeStore()
+    const runner = new RuntimeActionRunner(
+      store,
+      createBuiltinRuntimeActionRegistry(),
+      {
+        request: async () => undefined,
+        invalidateQuery: () => undefined,
+        readQuery: () => undefined,
+      },
+    )
+
+    await runner.run(
+      {
+        id: 'action_open_edit_dialog',
+        type: 'runtime.dialog.open',
+        version: 1,
+        input: {
+          dialogId: 'dialog_edit_user',
+          whenActionId: 'edit',
+        },
+      },
+      {
+        id: 'event_delete_click',
+        type: 'table.rowAction',
+        sourceNodeId: 'table_users',
+        runtimeId: 'runtime_1',
+        payload: {
+          actionId: 'delete',
+          row: { id: '1', name: 'Ada' },
+        },
+        occurredAt: new Date().toISOString(),
+      },
+    )
+
+    expect(store.getSnapshot().ui.dialogs.dialog_edit_user).toBeUndefined()
+
+    await runner.run(
+      {
+        id: 'action_open_edit_dialog',
+        type: 'runtime.dialog.open',
+        version: 1,
+        input: {
+          dialogId: 'dialog_edit_user',
+          whenActionId: 'edit',
+        },
+      },
+      {
+        id: 'event_edit_click',
+        type: 'table.rowAction',
+        sourceNodeId: 'table_users',
+        runtimeId: 'runtime_1',
+        payload: {
+          actionId: 'edit',
+          row: { id: '1', name: 'Ada' },
+        },
+        occurredAt: new Date().toISOString(),
+      },
+    )
+
+    expect(store.getSnapshot().ui.dialogs.dialog_edit_user).toBe(true)
+  })
+
+  it('fills form values from row payload for edit action', async () => {
+    const store = new RuntimeStore()
+    const runner = new RuntimeActionRunner(
+      store,
+      createBuiltinRuntimeActionRegistry(),
+      {
+        request: async () => undefined,
+        invalidateQuery: () => undefined,
+        readQuery: () => undefined,
+      },
+    )
+
+    await runner.run(
+      {
+        id: 'action_fill_edit_form',
+        type: 'runtime.form.setValues',
+        version: 1,
+        input: {
+          formId: 'form_edit_user',
+          whenActionId: 'edit',
+        },
+      },
+      {
+        id: 'event_edit_click',
+        type: 'table.rowAction',
+        sourceNodeId: 'table_users',
+        runtimeId: 'runtime_1',
+        payload: {
+          actionId: 'edit',
+          row: {
+            id: '1',
+            name: 'Ada',
+            email: 'ada@example.com',
+            active: true,
+          },
+        },
+        occurredAt: new Date().toISOString(),
+      },
+    )
+
+    expect(store.getSnapshot().forms.form_edit_user?.values).toEqual({
+      id: '1',
+      name: 'Ada',
+      email: 'ada@example.com',
+      active: true,
+    })
+  })
+
   it('resolves event expressions for data commands', async () => {
     const store = new RuntimeStore()
     let receivedBody: unknown

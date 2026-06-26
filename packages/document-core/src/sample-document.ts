@@ -29,7 +29,7 @@ export function createCrudDocument(): PageDocument {
           type: 'text',
           version: 1,
           props: {
-            text: '维护用户资料，支持筛选、排序、分页和行操作。',
+            text: '维护用户资料，支持筛选、排序、分页，以及行级编辑与删除操作。',
             tone: 'muted',
           },
         },
@@ -168,6 +168,64 @@ export function createCrudDocument(): PageDocument {
             },
           ],
         },
+        {
+          id: 'dialog_edit_user',
+          type: 'dialog',
+          version: 1,
+          props: {
+            title: '编辑用户',
+            description: '点击表格中的编辑按钮后，这里会自动回填当前行数据。',
+            triggerLabel: '打开编辑弹框',
+          },
+          children: [
+            {
+              id: 'form_edit_user',
+              type: 'form',
+              version: 1,
+              props: {
+                submitLabel: '保存修改',
+                submitActionId: 'action_edit_user',
+              },
+              children: [
+                {
+                  id: 'field_edit_user_name',
+                  type: 'field',
+                  version: 1,
+                  props: {
+                    name: 'name',
+                    label: '姓名',
+                    valueType: 'text',
+                    required: true,
+                    placeholder: '请输入姓名',
+                  },
+                },
+                {
+                  id: 'field_edit_user_email',
+                  type: 'field',
+                  version: 1,
+                  props: {
+                    name: 'email',
+                    label: '邮箱',
+                    valueType: 'text',
+                    required: true,
+                    placeholder: '请输入邮箱',
+                  },
+                },
+                {
+                  id: 'field_edit_user_active',
+                  type: 'field',
+                  version: 1,
+                  props: {
+                    name: 'active',
+                    label: '启用',
+                    valueType: 'boolean',
+                    required: false,
+                  },
+                },
+              ],
+            },
+          ],
+        },
       ],
     },
     dataSources: [
@@ -291,12 +349,66 @@ export function createCrudDocument(): PageDocument {
         },
       },
       {
-        id: 'action_row_feedback',
+        id: 'action_open_edit_dialog',
+        type: 'runtime.dialog.open',
+        version: 1,
+        input: {
+          dialogId: 'dialog_edit_user',
+          whenActionId: 'edit',
+        },
+      },
+      {
+        id: 'action_close_edit_dialog',
+        type: 'runtime.dialog.close',
+        version: 1,
+        input: {
+          dialogId: 'dialog_edit_user',
+        },
+      },
+      {
+        id: 'action_fill_edit_form',
+        type: 'runtime.form.setValues',
+        version: 1,
+        input: {
+          formId: 'form_edit_user',
+          whenActionId: 'edit',
+        },
+      },
+      {
+        id: 'action_start_edit_submit',
+        type: 'runtime.form.setSubmitting',
+        version: 1,
+        input: {
+          formId: 'form_edit_user',
+          submitting: true,
+        },
+      },
+      {
+        id: 'action_finish_edit_submit',
+        type: 'runtime.form.setSubmitting',
+        version: 1,
+        input: {
+          formId: 'form_edit_user',
+          submitting: false,
+        },
+      },
+      {
+        id: 'action_edit_success',
         type: 'feedback.toast',
         version: 1,
         input: {
+          tone: 'success',
+          text: '已载入并保存编辑表单（MVP 演示）',
+        },
+      },
+      {
+        id: 'action_delete_feedback',
+        type: 'feedback.toast',
+        version: 1,
+        input: {
+          whenActionId: 'delete',
           tone: 'info',
-          text: '行操作事件已触发',
+          text: '删除动作已触发（MVP 演示）',
         },
       },
     ],
@@ -324,10 +436,31 @@ export function createCrudDocument(): PageDocument {
         ],
       },
       {
-        id: 'event_user_row_action',
+        id: 'event_open_edit_dialog',
         sourceNodeId: 'table_users',
         event: 'table.rowAction',
-        actions: ['action_row_feedback'],
+        actions: [
+          'action_fill_edit_form',
+          'action_open_edit_dialog',
+          'action_delete_feedback',
+        ],
+      },
+      {
+        id: 'event_close_edit_dialog',
+        sourceNodeId: 'dialog_edit_user',
+        event: 'dialog.closeRequest',
+        actions: ['action_close_edit_dialog'],
+      },
+      {
+        id: 'event_submit_edit_user',
+        sourceNodeId: 'form_edit_user',
+        event: 'form.submit',
+        actions: [
+          'action_start_edit_submit',
+          'action_finish_edit_submit',
+          'action_close_edit_dialog',
+          'action_edit_success',
+        ],
       },
     ],
     metadata: {

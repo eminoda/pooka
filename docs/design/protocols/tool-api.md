@@ -177,7 +177,16 @@ Tool Call
 
 ```text
 page.createCrud
+page.createList
+page.createDetail
+page.createCreate
+page.createEdit
 page.updateTitle
+
+node.add
+node.update
+node.remove
+node.move
 
 table.addColumn
 table.updateColumn
@@ -186,6 +195,18 @@ table.removeColumn
 form.addField
 form.updateField
 form.removeField
+
+action.add
+action.update
+
+query.add
+query.update
+
+binding.add
+binding.update
+
+eventBinding.add
+eventBinding.update
 ```
 
 Table Tool 以 `table-column` Node 为目标：

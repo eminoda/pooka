@@ -146,15 +146,18 @@ export class RuntimeActionRunner {
 
 export function createBuiltinRuntimeActionRegistry() {
   const registry = new RuntimeActionRegistry()
-  registry.register('runtime.dialog.open', (action, _event, store) => {
+  registry.register('runtime.dialog.open', (action, event, store) => {
+    if (!matchesActionIdFilter(action.input?.whenActionId, event)) return
     const dialogId = String(action.input?.dialogId ?? '')
     store.mutate({ type: 'dialog.setOpen', dialogId, open: true })
   })
-  registry.register('runtime.dialog.close', (action, _event, store) => {
+  registry.register('runtime.dialog.close', (action, event, store) => {
+    if (!matchesActionIdFilter(action.input?.whenActionId, event)) return
     const dialogId = String(action.input?.dialogId ?? '')
     store.mutate({ type: 'dialog.setOpen', dialogId, open: false })
   })
   registry.register('runtime.form.setValues', (action, event, store) => {
+    if (!matchesActionIdFilter(action.input?.whenActionId, event)) return
     const formId = String(action.input?.formId ?? event?.sourceNodeId ?? '')
     const payload =
       typeof event?.payload === 'object' && event.payload !== null
@@ -163,6 +166,8 @@ export function createBuiltinRuntimeActionRegistry() {
     const values =
       typeof payload.values === 'object' && payload.values !== null
         ? (payload.values as Record<string, unknown>)
+        : typeof payload.row === 'object' && payload.row !== null
+          ? (payload.row as Record<string, unknown>)
         : payload
     store.mutate({ type: 'form.setValues', formId, values })
   })
@@ -184,6 +189,7 @@ export function createBuiltinRuntimeActionRegistry() {
     await services.invalidateQuery(String(action.input?.queryId ?? ''))
   })
   registry.register('feedback.toast', (action, _event, store) => {
+    if (!matchesActionIdFilter(action.input?.whenActionId, _event)) return
     const text = String(action.input?.text ?? '')
     store.mutate({
       type: 'feedback.push',
@@ -264,4 +270,21 @@ function readPath(value: unknown, path: string[]): unknown {
     if (typeof current !== 'object' || current === null) return undefined
     return (current as Record<string, unknown>)[key]
   }, value)
+}
+
+function matchesActionIdFilter(
+  expected: unknown,
+  event: UIEvent | undefined,
+): boolean {
+  if (expected === undefined) return true
+  const payload =
+    typeof event?.payload === 'object' && event.payload !== null
+      ? (event.payload as Record<string, unknown>)
+      : undefined
+  const actionId = payload?.actionId
+  if (typeof expected === 'string') return actionId === expected
+  if (Array.isArray(expected)) {
+    return expected.includes(actionId)
+  }
+  return false
 }

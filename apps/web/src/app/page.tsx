@@ -1,6 +1,5 @@
-import { createCrudDocument } from '@pooka/document-core'
-import { EditorShell } from '@/components/editor-shell'
+import { PageBuilderWorkspace } from '@/components/page-builder-workspace'
 
 export default function HomePage() {
-  return <EditorShell initialDocument={createCrudDocument()} />
+  return <PageBuilderWorkspace />
 }

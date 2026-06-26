@@ -1,9 +1,22 @@
-import { createCrudDocument, findNode } from '@pooka/document-core'
-import type {
-  ASTNode,
-  DocumentTransaction,
-  FeatureInstance,
-  PageDocument,
+import {
+  createCreateDocument,
+  createCrudDocument,
+  createDetailDocument,
+  createEditDocument,
+  createListDocument,
+  findNode,
+} from '@pooka/document-core'
+import {
+  astNodeSchema,
+  type ASTNode,
+  type BindingDefinition,
+  type DocumentTransaction,
+  type EventBinding,
+  type FeatureInstance,
+  type PageDocument,
+  type QueryDefinition,
+  type RuntimeActionDefinition,
+  valueExpressionSchema,
 } from '@pooka/protocol'
 import { z } from 'zod'
 import type { RegisteredTool } from './gateway'
@@ -26,14 +39,91 @@ function transaction(
   }
 }
 
-const pageCreateCrud: RegisteredTool<{
-  title: string
-}> = {
+function replaceDocument(
+  document: PageDocument,
+  reason: string,
+  mutate: (draft: PageDocument) => void,
+): { kind: 'document.replace'; document: PageDocument } {
+  const draft = structuredClone(document)
+  mutate(draft)
+  draft.revision = document.revision + 1
+  draft.metadata.updatedAt = new Date().toISOString()
+  if (draft.root.type === 'page' && typeof draft.root.props.title === 'string') {
+    draft.metadata.title = draft.root.props.title
+  }
+  return {
+    kind: 'document.replace',
+    document: draft,
+  }
+}
+
+function updateCollectionItem<
+  TItem extends { id: string },
+>(
+  items: TItem[],
+  id: string,
+  changes: Record<string, unknown>,
+  unset: string[] = [],
+): boolean {
+  const index = items.findIndex((item) => item.id === id)
+  if (index < 0) return false
+  const next = {
+    ...items[index],
+    ...changes,
+  } as TItem
+  for (const key of unset) {
+    delete (next as Record<string, unknown>)[key]
+  }
+  items[index] = next
+  return true
+}
+
+const templateSchema = z.object({
+  title: z.string().min(1),
+})
+
+const nodeAddSchema = z.object({
+  parentId: z.string().min(1),
+  index: z.number().int().nonnegative().optional(),
+  node: astNodeSchema,
+})
+
+const nodeUpdateSchema = z.object({
+  nodeId: z.string().min(1),
+  changes: z.record(z.unknown()),
+  unset: z.array(z.string().min(1)).optional(),
+})
+
+const actionUpdateSchema = z.object({
+  actionId: z.string().min(1),
+  changes: z.record(z.unknown()),
+  unset: z.array(z.string().min(1)).optional(),
+})
+
+const queryUpdateSchema = z.object({
+  queryId: z.string().min(1),
+  changes: z.record(z.unknown()),
+  unset: z.array(z.string().min(1)).optional(),
+})
+
+const bindingUpdateSchema = z.object({
+  bindingId: z.string().min(1),
+  changes: z.record(z.unknown()),
+  unset: z.array(z.string().min(1)).optional(),
+})
+
+const eventBindingUpdateSchema = z.object({
+  eventBindingId: z.string().min(1),
+  changes: z.record(z.unknown()),
+  unset: z.array(z.string().min(1)).optional(),
+})
+
+const pageCreateCrud: RegisteredTool<z.infer<typeof templateSchema>> = {
   name: 'page.createCrud',
   version: 1,
   kind: 'design',
   description: 'Create a standard CRUD page document',
-  inputSchema: z.object({ title: z.string().min(1).default('用户管理') }),
+  inputSchema: templateSchema,
   requiredCapabilities: ['page.create'],
   requiresConfirmation: true,
   execute(input) {
@@ -44,6 +134,52 @@ const pageCreateCrud: RegisteredTool<{
   },
 }
 
+function pageTemplateTool(
+  name: 'page.createList' | 'page.createDetail' | 'page.createCreate' | 'page.createEdit',
+  factory: (input: z.infer<typeof templateSchema>) => PageDocument,
+  description: string,
+): RegisteredTool<z.infer<typeof templateSchema>> {
+  return {
+    name,
+    version: 1,
+    kind: 'design',
+    description,
+    inputSchema: templateSchema,
+    requiredCapabilities: ['page.template.create'],
+    requiresConfirmation: true,
+    execute(input) {
+      return {
+        kind: 'document.replace',
+        document: factory(input),
+      }
+    },
+  }
+}
+
+const pageCreateList = pageTemplateTool(
+  'page.createList',
+  createListDocument,
+  'Create a standard list page document',
+)
+
+const pageCreateDetail = pageTemplateTool(
+  'page.createDetail',
+  createDetailDocument,
+  'Create a standard detail page document',
+)
+
+const pageCreateCreate = pageTemplateTool(
+  'page.createCreate',
+  createCreateDocument,
+  'Create a standard create page document',
+)
+
+const pageCreateEdit = pageTemplateTool(
+  'page.createEdit',
+  createEditDocument,
+  'Create a standard edit page document',
+)
+
 const pageUpdateTitle: RegisteredTool<{ title: string }> = {
   name: 'page.updateTitle',
   version: 1,
@@ -53,16 +189,111 @@ const pageUpdateTitle: RegisteredTool<{ title: string }> = {
   requiredCapabilities: ['page.update'],
   execute(input, context) {
     const document = requireDocument(context.document)
+    return replaceDocument(document, 'Update page title', (draft) => {
+      draft.root.props.title = input.title
+    })
+  },
+}
+
+const nodeAdd: RegisteredTool<z.infer<typeof nodeAddSchema>> = {
+  name: 'node.add',
+  version: 1,
+  kind: 'design',
+  description: 'Add a node to the document tree',
+  inputSchema: nodeAddSchema,
+  requiredCapabilities: ['node.add'],
+  execute(input, context) {
+    const document = requireDocument(context.document)
+    return {
+      kind: 'document.transaction',
+      transaction: transaction(
+        document,
+        {
+          op: 'node.add',
+          parentId: input.parentId,
+          ...(input.index !== undefined ? { index: input.index } : {}),
+          node: input.node,
+        },
+        'Add node',
+      ),
+    }
+  },
+}
+
+const nodeUpdate: RegisteredTool<z.infer<typeof nodeUpdateSchema>> = {
+  name: 'node.update',
+  version: 1,
+  kind: 'design',
+  description: 'Update node props',
+  inputSchema: nodeUpdateSchema,
+  requiredCapabilities: ['node.update'],
+  execute(input, context) {
+    const document = requireDocument(context.document)
     return {
       kind: 'document.transaction',
       transaction: transaction(
         document,
         {
           op: 'node.props.update',
-          nodeId: document.root.id,
-          changes: { title: input.title },
+          nodeId: input.nodeId,
+          changes: input.changes,
+          ...(input.unset?.length ? { unset: input.unset } : {}),
         },
-        'Update page title',
+        'Update node props',
+      ),
+    }
+  },
+}
+
+const nodeRemove: RegisteredTool<{ nodeId: string }> = {
+  name: 'node.remove',
+  version: 1,
+  kind: 'design',
+  description: 'Remove a node from the document tree',
+  inputSchema: z.object({ nodeId: z.string().min(1) }),
+  requiredCapabilities: ['node.remove'],
+  requiresConfirmation: true,
+  execute(input, context) {
+    const document = requireDocument(context.document)
+    return {
+      kind: 'document.transaction',
+      transaction: transaction(
+        document,
+        { op: 'node.remove', nodeId: input.nodeId },
+        'Remove node',
+      ),
+    }
+  },
+}
+
+const nodeMove: RegisteredTool<{
+  nodeId: string
+  parentId: string
+  index: number
+}> = {
+  name: 'node.move',
+  version: 1,
+  kind: 'design',
+  description: 'Move a node within the document tree',
+  inputSchema: z.object({
+    nodeId: z.string().min(1),
+    parentId: z.string().min(1),
+    index: z.number().int().nonnegative(),
+  }),
+  requiredCapabilities: ['node.move'],
+  execute(input, context) {
+    const document = requireDocument(context.document)
+    return {
+      kind: 'document.transaction',
+      transaction: transaction(
+        document,
+        {
+          op: 'node.move',
+          nodeId: input.nodeId,
+          parentId: input.parentId,
+          index: input.index,
+        },
+        'Move node',
       ),
     }
   },
@@ -88,7 +319,6 @@ const tableAddColumn: RegisteredTool<{
   }),
   requiredCapabilities: ['table.column.add'],
   execute(input, context) {
-    const document = requireDocument(context.document)
     const node: ASTNode = {
       id: input.id,
       type: 'table-column',
@@ -99,14 +329,10 @@ const tableAddColumn: RegisteredTool<{
         valueType: input.valueType,
       },
     }
-    return {
-      kind: 'document.transaction',
-      transaction: transaction(
-        document,
-        { op: 'node.add', parentId: input.tableId, node },
-        'Add table column',
-      ),
-    }
+    return nodeAdd.execute({
+      parentId: input.tableId,
+      node,
+    }, context)
   },
 }
 
@@ -124,19 +350,10 @@ const tableUpdateColumn: RegisteredTool<{
   }),
   requiredCapabilities: ['table.column.update'],
   execute(input, context) {
-    const document = requireDocument(context.document)
-    return {
-      kind: 'document.transaction',
-      transaction: transaction(
-        document,
-        {
-          op: 'node.props.update',
-          nodeId: input.columnId,
-          changes: input.changes,
-        },
-        'Update table column',
-      ),
-    }
+    return nodeUpdate.execute({
+      nodeId: input.columnId,
+      changes: input.changes,
+    }, context)
   },
 }
 
@@ -149,15 +366,7 @@ const tableRemoveColumn: RegisteredTool<{ columnId: string }> = {
   requiredCapabilities: ['table.column.remove'],
   requiresConfirmation: true,
   execute(input, context) {
-    const document = requireDocument(context.document)
-    return {
-      kind: 'document.transaction',
-      transaction: transaction(
-        document,
-        { op: 'node.remove', nodeId: input.columnId },
-        'Remove table column',
-      ),
-    }
+    return nodeRemove.execute({ nodeId: input.columnId }, context)
   },
 }
 
@@ -197,9 +406,7 @@ const tableEnableFeature: RegisteredTool<z.infer<typeof featureManageSchema>> = 
   },
 }
 
-const tableConfigureFeature: RegisteredTool<
-  z.infer<typeof featureManageSchema>
-> = {
+const tableConfigureFeature: RegisteredTool<z.infer<typeof featureManageSchema>> = {
   ...tableEnableFeature,
   name: 'table.configureFeature',
   description: 'Configure a table feature',
@@ -281,29 +488,21 @@ const formAddField: RegisteredTool<{
   }),
   requiredCapabilities: ['form.field.add'],
   execute(input, context) {
-    const document = requireDocument(context.document)
-    return {
-      kind: 'document.transaction',
-      transaction: transaction(
-        document,
-        {
-          op: 'node.add',
-          parentId: input.formId,
-          node: {
-            id: input.id,
-            type: 'field',
-            version: 1,
-            props: {
-              name: input.name,
-              label: input.label,
-              valueType: input.valueType,
-              required: input.required,
-            },
-          },
-        },
-        'Add form field',
-      ),
+    const node: ASTNode = {
+      id: input.id,
+      type: 'field',
+      version: 1,
+      props: {
+        name: input.name,
+        label: input.label,
+        valueType: input.valueType,
+        required: input.required,
+      },
     }
+    return nodeAdd.execute({
+      parentId: input.formId,
+      node,
+    }, context)
   },
 }
 
@@ -321,19 +520,10 @@ const formUpdateField: RegisteredTool<{
   }),
   requiredCapabilities: ['form.field.update'],
   execute(input, context) {
-    const document = requireDocument(context.document)
-    return {
-      kind: 'document.transaction',
-      transaction: transaction(
-        document,
-        {
-          op: 'node.props.update',
-          nodeId: input.fieldId,
-          changes: input.changes,
-        },
-        'Update form field',
-      ),
-    }
+    return nodeUpdate.execute({
+      nodeId: input.fieldId,
+      changes: input.changes,
+    }, context)
   },
 }
 
@@ -346,15 +536,175 @@ const formRemoveField: RegisteredTool<{ fieldId: string }> = {
   requiredCapabilities: ['form.field.remove'],
   requiresConfirmation: true,
   execute(input, context) {
+    return nodeRemove.execute({ nodeId: input.fieldId }, context)
+  },
+}
+
+const runtimeActionSchema = z.object({
+  id: z.string().min(1),
+  type: z.string().min(1),
+  version: z.number().int().positive(),
+  input: z.record(z.unknown()).optional(),
+  onSuccess: z.array(z.string().min(1)).optional(),
+  onError: z.array(z.string().min(1)).optional(),
+})
+
+const actionAdd: RegisteredTool<{ action: z.infer<typeof runtimeActionSchema> }> = {
+  name: 'action.add',
+  version: 1,
+  kind: 'design',
+  description: 'Add a runtime action definition',
+  inputSchema: z.object({ action: runtimeActionSchema }),
+  requiredCapabilities: ['action.add'],
+  execute(input, context) {
     const document = requireDocument(context.document)
-    return {
-      kind: 'document.transaction',
-      transaction: transaction(
-        document,
-        { op: 'node.remove', nodeId: input.fieldId },
-        'Remove form field',
-      ),
-    }
+    return replaceDocument(document, 'Add action', (draft) => {
+      const action: RuntimeActionDefinition = {
+        id: input.action.id,
+        type: input.action.type,
+        version: input.action.version,
+        ...(input.action.input !== undefined ? { input: input.action.input } : {}),
+        ...(input.action.onSuccess !== undefined ? { onSuccess: input.action.onSuccess } : {}),
+        ...(input.action.onError !== undefined ? { onError: input.action.onError } : {}),
+      }
+      draft.actions.push(action)
+    })
+  },
+}
+
+const actionUpdate: RegisteredTool<z.infer<typeof actionUpdateSchema>> = {
+  name: 'action.update',
+  version: 1,
+  kind: 'design',
+  description: 'Update a runtime action definition',
+  inputSchema: actionUpdateSchema,
+  requiredCapabilities: ['action.update'],
+  execute(input, context) {
+    const document = requireDocument(context.document)
+    return replaceDocument(document, 'Update action', (draft) => {
+      updateCollectionItem(draft.actions, input.actionId, input.changes, input.unset)
+    })
+  },
+}
+
+const querySchema = z.object({
+  id: z.string().min(1),
+  dataSourceId: z.string().min(1),
+  method: z.literal('GET'),
+  path: z.string().min(1),
+  params: z.record(z.unknown()).optional(),
+})
+
+const queryAdd: RegisteredTool<{ query: z.infer<typeof querySchema> }> = {
+  name: 'query.add',
+  version: 1,
+  kind: 'design',
+  description: 'Add a query definition',
+  inputSchema: z.object({ query: querySchema }),
+  requiredCapabilities: ['query.add'],
+  execute(input, context) {
+    const document = requireDocument(context.document)
+    return replaceDocument(document, 'Add query', (draft) => {
+      const query: QueryDefinition = {
+        id: input.query.id,
+        dataSourceId: input.query.dataSourceId,
+        method: input.query.method,
+        path: input.query.path,
+        ...(input.query.params !== undefined ? { params: input.query.params } : {}),
+      }
+      draft.queries.push(query)
+    })
+  },
+}
+
+const queryUpdate: RegisteredTool<z.infer<typeof queryUpdateSchema>> = {
+  name: 'query.update',
+  version: 1,
+  kind: 'design',
+  description: 'Update a query definition',
+  inputSchema: queryUpdateSchema,
+  requiredCapabilities: ['query.update'],
+  execute(input, context) {
+    const document = requireDocument(context.document)
+    return replaceDocument(document, 'Update query', (draft) => {
+      updateCollectionItem(draft.queries, input.queryId, input.changes, input.unset)
+    })
+  },
+}
+
+const bindingSchema = z.object({
+  id: z.string().min(1),
+  target: z.object({
+    nodeId: z.string().min(1),
+    prop: z.string().min(1),
+  }),
+  source: valueExpressionSchema,
+})
+
+const bindingAdd: RegisteredTool<{ binding: z.infer<typeof bindingSchema> }> = {
+  name: 'binding.add',
+  version: 1,
+  kind: 'design',
+  description: 'Add a binding definition',
+  inputSchema: z.object({ binding: bindingSchema }),
+  requiredCapabilities: ['binding.add'],
+  execute(input, context) {
+    const document = requireDocument(context.document)
+    return replaceDocument(document, 'Add binding', (draft) => {
+      draft.bindings.push(input.binding as BindingDefinition)
+    })
+  },
+}
+
+const bindingUpdate: RegisteredTool<z.infer<typeof bindingUpdateSchema>> = {
+  name: 'binding.update',
+  version: 1,
+  kind: 'design',
+  description: 'Update a binding definition',
+  inputSchema: bindingUpdateSchema,
+  requiredCapabilities: ['binding.update'],
+  execute(input, context) {
+    const document = requireDocument(context.document)
+    return replaceDocument(document, 'Update binding', (draft) => {
+      updateCollectionItem(draft.bindings, input.bindingId, input.changes, input.unset)
+    })
+  },
+}
+
+const eventBindingSchema = z.object({
+  id: z.string().min(1),
+  sourceNodeId: z.string().min(1),
+  event: z.string().min(1),
+  actions: z.array(z.string().min(1)),
+})
+
+const eventBindingAdd: RegisteredTool<{ eventBinding: z.infer<typeof eventBindingSchema> }> = {
+  name: 'eventBinding.add',
+  version: 1,
+  kind: 'design',
+  description: 'Add an event binding definition',
+  inputSchema: z.object({ eventBinding: eventBindingSchema }),
+  requiredCapabilities: ['eventBinding.add'],
+  execute(input, context) {
+    const document = requireDocument(context.document)
+    return replaceDocument(document, 'Add event binding', (draft) => {
+      draft.eventBindings.push(input.eventBinding)
+    })
+  },
+}
+
+const eventBindingUpdate: RegisteredTool<z.infer<typeof eventBindingUpdateSchema>> = {
+  name: 'eventBinding.update',
+  version: 1,
+  kind: 'design',
+  description: 'Update an event binding definition',
+  inputSchema: eventBindingUpdateSchema,
+  requiredCapabilities: ['eventBinding.update'],
+  execute(input, context) {
+    const document = requireDocument(context.document)
+    return replaceDocument(document, 'Update event binding', (draft) => {
+      updateCollectionItem(draft.eventBindings, input.eventBindingId, input.changes, input.unset)
+    })
   },
 }
 
@@ -425,7 +775,15 @@ export function createBuiltinToolRegistry() {
   const registry = new ToolRegistry()
   for (const tool of [
     pageCreateCrud,
+    pageCreateList,
+    pageCreateDetail,
+    pageCreateCreate,
+    pageCreateEdit,
     pageUpdateTitle,
+    nodeAdd,
+    nodeUpdate,
+    nodeRemove,
+    nodeMove,
     tableAddColumn,
     tableUpdateColumn,
     tableRemoveColumn,
@@ -435,6 +793,14 @@ export function createBuiltinToolRegistry() {
     formAddField,
     formUpdateField,
     formRemoveField,
+    actionAdd,
+    actionUpdate,
+    queryAdd,
+    queryUpdate,
+    bindingAdd,
+    bindingUpdate,
+    eventBindingAdd,
+    eventBindingUpdate,
     dialogOpen,
     dialogClose,
     pageDescribe,
