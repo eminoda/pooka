@@ -168,7 +168,7 @@ export function EditorShell({ initialDocument }: EditorShellProps) {
 
   return (
     <main className="min-h-screen p-5 md:p-8">
-      <div className="mx-auto max-w-7xl">
+      <div className="w-full">
         <header className="mb-5 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <div className="mb-1 flex items-center gap-2 text-primary">

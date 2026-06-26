@@ -1,5 +1,5 @@
-import { PageBuilderWorkspace } from '@/components/page-builder-workspace'
+import { redirect } from 'next/navigation'
 
 export default function HomePage() {
-  return <PageBuilderWorkspace />
+  redirect('/templates')
 }
