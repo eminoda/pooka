@@ -1,0 +1,10 @@
+import type { ReactNode } from 'react'
+import { ProductShell } from '@/components/product-shell'
+
+export default function PlaygroundLayout({
+  children,
+}: {
+  children: ReactNode
+}) {
+  return <ProductShell>{children}</ProductShell>
+}

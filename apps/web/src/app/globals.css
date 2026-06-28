@@ -5,12 +5,23 @@
   --background: #f6f7fb;
   --foreground: #18181b;
   --surface: #ffffff;
+  --card: #ffffff;
+  --card-foreground: #18181b;
+  --popover: #ffffff;
+  --popover-foreground: #18181b;
   --muted: #f1f2f6;
   --muted-foreground: #71717a;
+  --secondary: #f1f2f6;
+  --secondary-foreground: #18181b;
+  --accent: #eef0ff;
+  --accent-foreground: #18181b;
   --border: #e4e4e7;
+  --input: #ffffff;
+  --ring: #6d5dfc;
   --primary: #6d5dfc;
   --primary-foreground: #ffffff;
   --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
   --radius: 0.75rem;
 }
 

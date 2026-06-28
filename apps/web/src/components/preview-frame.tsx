@@ -14,7 +14,10 @@ export function PreviewFrame({ document }: { document: PageDocument }) {
     frameRef.current?.contentWindow?.postMessage(message, window.location.origin)
   }
 
-  useEffect(sendDocument, [document])
+  useEffect(() => {
+    const timeoutId = window.setTimeout(sendDocument, 24)
+    return () => window.clearTimeout(timeoutId)
+  }, [document])
 
   return (
     <iframe

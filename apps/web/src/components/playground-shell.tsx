@@ -28,11 +28,11 @@ import { ChatPanel } from './chat-panel'
 import { DocumentInspector } from './document-inspector'
 import { PreviewFrame } from './preview-frame'
 
-interface EditorShellProps {
+interface PlaygroundShellProps {
   initialDocument: PageDocument
 }
 
-export function EditorShell({ initialDocument }: EditorShellProps) {
+export function PlaygroundShell({ initialDocument }: PlaygroundShellProps) {
   const [document, setDocument] = useState(initialDocument)
   const [sequence, setSequence] = useState(1)
   const [changedNodeIds, setChangedNodeIds] = useState<string[]>([])
@@ -167,9 +167,9 @@ export function EditorShell({ initialDocument }: EditorShellProps) {
   }
 
   return (
-    <main className="min-h-screen p-5 md:p-8">
+    <main className="min-h-screen px-0 pb-0">
       <div className="w-full">
-        <header className="mb-5 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <header className="mb-4 flex flex-col gap-4 px-4 md:flex-row md:items-center md:justify-between">
           <div>
             <div className="mb-1 flex items-center gap-2 text-primary">
               <Sparkles size={18} />
@@ -254,8 +254,8 @@ export function EditorShell({ initialDocument }: EditorShellProps) {
           </div>
         </header>
 
-        <PanelGroup className="min-h-[700px]" direction="horizontal">
-          <Panel defaultSize={25} minSize={18}>
+        <PanelGroup className="min-h-[calc(100vh-180px)]" direction="horizontal">
+          <Panel defaultSize={20} minSize={16}>
             <ChatPanel
               document={document}
               onDocumentChange={(nextDocument) => {
@@ -267,13 +267,13 @@ export function EditorShell({ initialDocument }: EditorShellProps) {
             />
           </Panel>
           <ResizeHandle />
-          <Panel defaultSize={50} minSize={30}>
+          <Panel defaultSize={60} minSize={40}>
             <section className="panel-surface h-full min-w-0 overflow-hidden">
               <PreviewFrame document={document} />
             </section>
           </Panel>
           <ResizeHandle />
-          <Panel defaultSize={25} minSize={18}>
+          <Panel defaultSize={20} minSize={16}>
             <DocumentInspector
               changedNodeIds={changedNodeIds}
               document={document}

@@ -42,6 +42,145 @@ export function createCrudDocument(): PageDocument {
           },
           children: [
             {
+              id: 'grid_overview_metrics',
+              type: 'grid',
+              version: 1,
+              props: {
+                columns: 3,
+                gap: 'md',
+              },
+              children: [
+                {
+                  id: 'stat_total_users',
+                  type: 'statistic',
+                  version: 1,
+                  props: {
+                    title: 'Total users',
+                    value: '1,284',
+                    description: '+12.4% vs last month',
+                    trend: 'up',
+                  },
+                },
+                {
+                  id: 'stat_active_users',
+                  type: 'statistic',
+                  version: 1,
+                  props: {
+                    title: 'Active users',
+                    value: '932',
+                    description: '72.6% activation rate',
+                    trend: 'neutral',
+                  },
+                },
+                {
+                  id: 'stat_churn_risk',
+                  type: 'statistic',
+                  version: 1,
+                  props: {
+                    title: 'Churn risk',
+                    value: '3.8%',
+                    description: '-0.7% vs last week',
+                    trend: 'down',
+                  },
+                },
+              ],
+            },
+            {
+              id: 'tabs_user_workspace',
+              type: 'tabs',
+              version: 1,
+              props: {
+                defaultValue: 'overview',
+              },
+              children: [
+                {
+                  id: 'tab_overview',
+                  type: 'tab-panel',
+                  version: 1,
+                  props: {
+                    value: 'overview',
+                    label: 'Overview',
+                    description: 'Basic account metadata and current summary.',
+                  },
+                  children: [
+                    {
+                      id: 'card_user_profile',
+                      type: 'card',
+                      version: 1,
+                      props: {
+                        title: 'Default profile',
+                        description: 'A reusable content container for detail modules.',
+                      },
+                      children: [
+                        {
+                          id: 'descriptions_user_profile',
+                          type: 'descriptions',
+                          version: 1,
+                          props: {
+                            title: 'Account details',
+                            columns: 2,
+                            items: [
+                              { key: 'owner', label: 'Owner', value: 'Ada Lovelace' },
+                              { key: 'plan', label: 'Plan', value: 'Enterprise' },
+                              { key: 'region', label: 'Region', value: 'CN / Shanghai' },
+                              { key: 'updatedAt', label: 'Updated at', value: '2026-01-01 08:00' },
+                            ],
+                          },
+                        },
+                      ],
+                    },
+                  ],
+                },
+                {
+                  id: 'tab_actions',
+                  type: 'tab-panel',
+                  version: 1,
+                  props: {
+                    value: 'actions',
+                    label: 'Actions',
+                    description: 'Drawer can host side workflows without leaving the list page.',
+                  },
+                  children: [
+                    {
+                      id: 'drawer_user_insights',
+                      type: 'drawer',
+                      version: 1,
+                      props: {
+                        title: 'User insights',
+                        description: 'Side panel for contextual analysis and assistant suggestions.',
+                        triggerLabel: 'Open drawer',
+                        side: 'right',
+                      },
+                      children: [
+                        {
+                          id: 'text_drawer_intro',
+                          type: 'text',
+                          version: 1,
+                          props: {
+                            text: 'This drawer can later host form flows, timelines, audit logs, or AI suggestions.',
+                            tone: 'muted',
+                          },
+                        },
+                        {
+                          id: 'descriptions_drawer_meta',
+                          type: 'descriptions',
+                          version: 1,
+                          props: {
+                            title: 'Current focus',
+                            columns: 1,
+                            items: [
+                              { key: 'intent', label: 'Intent', value: 'Retention follow-up' },
+                              { key: 'nextStep', label: 'Next step', value: 'Open detail workflow' },
+                            ],
+                          },
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+            {
               id: 'table_users',
               type: 'data-table',
               version: 1,
@@ -54,7 +193,7 @@ export function createCrudDocument(): PageDocument {
                   type: 'table.pagination',
                   version: 1,
                   config: {
-                    mode: 'client',
+                    mode: 'server',
                     defaultPageSize: 10,
                     pageSizeOptions: [5, 10, 20],
                   },
@@ -63,15 +202,70 @@ export function createCrudDocument(): PageDocument {
                   type: 'table.sorting',
                   version: 1,
                   config: {
-                    mode: 'client',
+                    mode: 'server',
                   },
                 },
                 {
                   type: 'table.filter',
                   version: 1,
                   config: {
-                    mode: 'client',
+                    mode: 'server',
                     placeholder: '搜索用户...',
+                  },
+                },
+                {
+                  type: 'table.advancedSearch',
+                  version: 1,
+                  config: {
+                    fields: [
+                      {
+                        id: 'search_name',
+                        field: 'name',
+                        label: '姓名',
+                        valueType: 'text',
+                        placeholder: '按姓名搜索',
+                      },
+                      {
+                        id: 'search_email',
+                        field: 'email',
+                        label: '邮箱',
+                        valueType: 'text',
+                        placeholder: '按邮箱搜索',
+                      },
+                      {
+                        id: 'search_active',
+                        field: 'active',
+                        label: '启用',
+                        valueType: 'boolean',
+                      },
+                    ],
+                  },
+                },
+                {
+                  type: 'table.selection',
+                  version: 1,
+                  config: {
+                    mode: 'multiple',
+                  },
+                },
+                {
+                  type: 'table.columnVisibility',
+                  version: 1,
+                  config: {
+                    defaultHidden: [],
+                    defaultOrder: ['column_name', 'column_email'],
+                    allowReorder: true,
+                    widthMode: 'auto',
+                  },
+                },
+                {
+                  type: 'table.batchActions',
+                  version: 1,
+                  config: {
+                    actions: [
+                      { id: 'batchEnable', label: '批量启用', tone: 'default', requireSelection: true },
+                      { id: 'batchDelete', label: '批量删除', tone: 'destructive', requireSelection: true },
+                    ],
                   },
                 },
                 {
@@ -82,6 +276,28 @@ export function createCrudDocument(): PageDocument {
                       { id: 'edit', label: '编辑', tone: 'default' },
                       { id: 'delete', label: '删除', tone: 'destructive' },
                     ],
+                  },
+                },
+                {
+                  type: 'table.inlineEdit',
+                  version: 1,
+                  config: {
+                    enabled: true,
+                    editableFields: ['name', 'email'],
+                  },
+                },
+                {
+                  type: 'table.expandableRow',
+                  version: 1,
+                  config: {
+                    enabled: true,
+                  },
+                },
+                {
+                  type: 'table.savedView',
+                  version: 1,
+                  config: {
+                    storage: 'local',
                   },
                 },
               ],
@@ -118,6 +334,7 @@ export function createCrudDocument(): PageDocument {
             title: '新增用户',
             description: '填写用户基础资料。',
             triggerLabel: '新增用户',
+            hideTrigger: true,
           },
           children: [
             {
@@ -176,6 +393,7 @@ export function createCrudDocument(): PageDocument {
             title: '编辑用户',
             description: '点击表格中的编辑按钮后，这里会自动回填当前行数据。',
             triggerLabel: '打开编辑弹框',
+            hideTrigger: true,
           },
           children: [
             {
@@ -366,6 +584,22 @@ export function createCrudDocument(): PageDocument {
         },
       },
       {
+        id: 'action_open_user_insights_drawer',
+        type: 'runtime.dialog.open',
+        version: 1,
+        input: {
+          dialogId: 'drawer_user_insights',
+        },
+      },
+      {
+        id: 'action_close_user_insights_drawer',
+        type: 'runtime.dialog.close',
+        version: 1,
+        input: {
+          dialogId: 'drawer_user_insights',
+        },
+      },
+      {
         id: 'action_fill_edit_form',
         type: 'runtime.form.setValues',
         version: 1,
@@ -399,6 +633,26 @@ export function createCrudDocument(): PageDocument {
         input: {
           tone: 'success',
           text: '已载入并保存编辑表单（MVP 演示）',
+        },
+      },
+      {
+        id: 'action_batch_enable_feedback',
+        type: 'feedback.toast',
+        version: 1,
+        input: {
+          whenActionId: 'batchEnable',
+          tone: 'success',
+          text: '已触发批量启用（MVP 演示）',
+        },
+      },
+      {
+        id: 'action_batch_delete_feedback',
+        type: 'feedback.toast',
+        version: 1,
+        input: {
+          whenActionId: 'batchDelete',
+          tone: 'error',
+          text: '已触发批量删除（MVP 演示）',
         },
       },
       {
@@ -446,10 +700,31 @@ export function createCrudDocument(): PageDocument {
         ],
       },
       {
+        id: 'event_batch_action_users',
+        sourceNodeId: 'table_users',
+        event: 'table.batchAction',
+        actions: [
+          'action_batch_enable_feedback',
+          'action_batch_delete_feedback',
+        ],
+      },
+      {
         id: 'event_close_edit_dialog',
         sourceNodeId: 'dialog_edit_user',
         event: 'dialog.closeRequest',
         actions: ['action_close_edit_dialog'],
+      },
+      {
+        id: 'event_open_user_insights_drawer',
+        sourceNodeId: 'drawer_user_insights',
+        event: 'dialog.openRequest',
+        actions: ['action_open_user_insights_drawer'],
+      },
+      {
+        id: 'event_close_user_insights_drawer',
+        sourceNodeId: 'drawer_user_insights',
+        event: 'dialog.closeRequest',
+        actions: ['action_close_user_insights_drawer'],
       },
       {
         id: 'event_submit_edit_user',

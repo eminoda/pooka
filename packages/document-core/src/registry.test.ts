@@ -23,6 +23,18 @@ describe('definition registries', () => {
       createBuiltinFeatureRegistry().resolve('table.filter', 1)?.type,
     ).toBe('table.filter')
     expect(
+      createBuiltinFeatureRegistry().resolve('table.advancedSearch', 1)?.type,
+    ).toBe('table.advancedSearch')
+    expect(
+      createBuiltinFeatureRegistry().resolve('table.selection', 1)?.type,
+    ).toBe('table.selection')
+    expect(
+      createBuiltinFeatureRegistry().resolve('table.columnVisibility', 1)?.type,
+    ).toBe('table.columnVisibility')
+    expect(
+      createBuiltinFeatureRegistry().resolve('table.batchActions', 1)?.type,
+    ).toBe('table.batchActions')
+    expect(
       createBuiltinFeatureRegistry().resolve('table.rowActions', 1)?.type,
     ).toBe('table.rowActions')
   })

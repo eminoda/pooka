@@ -74,7 +74,7 @@ Route Handler
 ```text
 WorkspacePage                 Server
 └─ EditorBootstrap            Server
-   └─ EditorShell             Client
+   └─ PlaygroundShell         Client
       ├─ ChatPanel            Client
       ├─ PreviewPanel         Client
       └─ InspectorPanel       Client

@@ -99,6 +99,46 @@ export interface SectionNodeProps {
   description?: string
 }
 
+export interface StatisticNodeProps {
+  title: string
+  value: string
+  description?: string
+  trend?: 'up' | 'down' | 'neutral'
+}
+
+export interface DescriptionsItem {
+  key: string
+  label: string
+  value: string
+}
+
+export interface DescriptionsNodeProps {
+  title?: string
+  columns: 1 | 2 | 3
+  items: DescriptionsItem[]
+}
+
+export interface TreeItem {
+  key: string
+  title: string
+  children?: TreeItem[]
+}
+
+export interface TreeNodeProps {
+  title?: string
+  items: TreeItem[]
+}
+
+export interface TreeTableNodeProps {
+  title?: string
+  items: TreeItem[]
+}
+
+export interface CardNodeProps {
+  title?: string
+  description?: string
+}
+
 export interface HeadingNodeProps {
   text: string
   level: 1 | 2 | 3
@@ -136,6 +176,10 @@ export interface FieldNodeProps {
     | 'boolean'
     | 'date'
     | 'datetime'
+    | 'date-range'
+    | 'upload'
+    | 'code-editor'
+    | 'cascader'
   required: boolean
   placeholder?: string
   options?: FieldOption[]
@@ -145,6 +189,23 @@ export interface DialogNodeProps {
   title: string
   description?: string
   triggerLabel: string
+}
+
+export interface DrawerNodeProps {
+  title: string
+  description?: string
+  triggerLabel: string
+  side: 'left' | 'right'
+}
+
+export interface TabsNodeProps {
+  defaultValue: string
+}
+
+export interface TabPanelNodeProps {
+  value: string
+  label: string
+  description?: string
 }
 
 export interface RuntimeActionDefinition {

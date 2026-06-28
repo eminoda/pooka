@@ -147,6 +147,57 @@ export function createListDocument({
             },
           },
           {
+            type: 'table.advancedSearch',
+            version: 1,
+            config: {
+              fields: [
+                {
+                  id: 'search_name',
+                  field: 'name',
+                  label: 'Name',
+                  valueType: 'text',
+                  placeholder: 'Search by name',
+                },
+                {
+                  id: 'search_status',
+                  field: 'status',
+                  label: 'Status',
+                  valueType: 'select',
+                  options: [
+                    { label: 'Active', value: 'active' },
+                    { label: 'Draft', value: 'draft' },
+                    { label: 'Inactive', value: 'inactive' },
+                  ],
+                },
+              ],
+            },
+          },
+          {
+            type: 'table.selection',
+            version: 1,
+            config: { mode: 'multiple' },
+          },
+          {
+            type: 'table.columnVisibility',
+            version: 1,
+            config: {
+              defaultHidden: [],
+              defaultOrder: ['column_name', 'column_status'],
+              allowReorder: true,
+              widthMode: 'auto',
+            },
+          },
+          {
+            type: 'table.batchActions',
+            version: 1,
+            config: {
+              actions: [
+                { id: 'batchArchive', label: 'Archive selected', tone: 'default', requireSelection: true },
+                { id: 'batchDelete', label: 'Delete selected', tone: 'destructive', requireSelection: true },
+              ],
+            },
+          },
+          {
             type: 'table.rowActions',
             version: 1,
             config: {
@@ -203,12 +254,27 @@ export function createListDocument({
       type: 'feedback.toast',
       version: 1,
       input: { tone: 'info', text: 'Row action triggered' },
+    }, {
+      id: 'action_list_batch_archive_feedback',
+      type: 'feedback.toast',
+      version: 1,
+      input: { whenActionId: 'batchArchive', tone: 'success', text: 'Batch archive triggered' },
+    }, {
+      id: 'action_list_batch_delete_feedback',
+      type: 'feedback.toast',
+      version: 1,
+      input: { whenActionId: 'batchDelete', tone: 'error', text: 'Batch delete triggered' },
     }],
     eventBindings: [{
       id: 'event_list_row_action',
       sourceNodeId: 'table_list',
       event: 'table.rowAction',
       actions: ['action_list_row_feedback'],
+    }, {
+      id: 'event_list_batch_action',
+      sourceNodeId: 'table_list',
+      event: 'table.batchAction',
+      actions: ['action_list_batch_archive_feedback', 'action_list_batch_delete_feedback'],
     }],
   })
 }
