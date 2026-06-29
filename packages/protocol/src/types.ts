@@ -492,7 +492,44 @@ export interface CapabilityDecision {
   reason?: string
 }
 
-export type EditorPreviewMessage = {
-  type: 'pooka.preview.document'
-  document: PageDocument
+export interface PreviewNodeRect {
+  x: number
+  y: number
+  width: number
+  height: number
 }
+
+export type EditorPreviewMessage =
+  | {
+      type: 'pooka.preview.document'
+      document: PageDocument
+    }
+  | {
+      type: 'pooka.preview.selection'
+      selectedNodeId: string | null
+      hoveredNodeId: string | null
+    }
+  | {
+      type: 'pooka.preview.viewport'
+      device: 'desktop' | 'tablet' | 'mobile'
+      zoom: number
+    }
+  | {
+      type: 'pooka.preview.revealNode'
+      nodeId: string
+    }
+  | {
+      type: 'pooka.preview.nodeHover'
+      nodeId: string | null
+      rect?: PreviewNodeRect | undefined
+    }
+  | {
+      type: 'pooka.preview.nodeSelect'
+      nodeId: string
+      rect?: PreviewNodeRect | undefined
+    }
+  | {
+      type: 'pooka.preview.nodeRect'
+      nodeId: string
+      rect: PreviewNodeRect | null
+    }

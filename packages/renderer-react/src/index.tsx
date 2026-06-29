@@ -327,6 +327,7 @@ function NodeRenderer({ node }: { node: ASTNode }) {
 
   return (
     <div
+      {...editorNodeAttrs(node.id)}
       aria-disabled="true"
       className="pointer-events-none opacity-60"
       title={
@@ -340,9 +341,15 @@ function NodeRenderer({ node }: { node: ASTNode }) {
   )
 }
 
+function editorNodeAttrs(nodeId: string) {
+  return {
+    'data-pooka-node-id': nodeId,
+  }
+}
+
 function PageNode({ node }: { node: ASTNode<PageNodeProps> }) {
   return (
-    <div>
+    <div {...editorNodeAttrs(node.id)}>
       <div className="mb-5">
         <h2 className="m-0 text-xl font-bold">{node.props.title}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -366,7 +373,10 @@ const gapClasses = {
 
 function StackNode({ node }: { node: ASTNode<StackNodeProps> }) {
   return (
-    <div className={`flex flex-col ${gapClasses[node.props.gap]}`}>
+    <div
+      {...editorNodeAttrs(node.id)}
+      className={`flex flex-col ${gapClasses[node.props.gap]}`}
+    >
       {node.children?.map((child) => (
         <NodeRenderer key={child.id} node={child} />
       ))}
@@ -383,7 +393,10 @@ function GridNode({ node }: { node: ASTNode<GridNodeProps> }) {
   } as const
 
   return (
-    <div className={`grid grid-cols-1 ${columnClasses[node.props.columns]} ${gapClasses[node.props.gap]}`}>
+    <div
+      {...editorNodeAttrs(node.id)}
+      className={`grid grid-cols-1 ${columnClasses[node.props.columns]} ${gapClasses[node.props.gap]}`}
+    >
       {node.children?.map((child) => (
         <NodeRenderer key={child.id} node={child} />
       ))}
@@ -393,7 +406,10 @@ function GridNode({ node }: { node: ASTNode<GridNodeProps> }) {
 
 function SectionNode({ node }: { node: ASTNode<SectionNodeProps> }) {
   return (
-    <section className="rounded-xl border border-border bg-surface p-4">
+    <section
+      {...editorNodeAttrs(node.id)}
+      className="rounded-xl border border-border bg-surface p-4"
+    >
       {node.props.title || node.props.description ? (
         <header className="mb-4">
           {node.props.title ? (
@@ -418,7 +434,7 @@ function SectionNode({ node }: { node: ASTNode<SectionNodeProps> }) {
 function CardNode({ node }: { node: ASTNode<CardNodeProps> }) {
   const hasHeader = Boolean(node.props.title || node.props.description)
   return (
-    <Card>
+    <Card {...editorNodeAttrs(node.id)}>
       {hasHeader ? (
         <CardHeader>
           {node.props.title ? <CardTitle>{node.props.title}</CardTitle> : null}
@@ -444,7 +460,7 @@ function StatisticNode({ node }: { node: ASTNode<StatisticNodeProps> }) {
         ? 'destructive'
         : 'secondary'
   return (
-    <Card>
+    <Card {...editorNodeAttrs(node.id)}>
       <CardContent className="grid gap-2">
         <div className="text-sm text-muted-foreground">{node.props.title}</div>
         <div className="text-2xl font-semibold tracking-tight">{node.props.value}</div>
@@ -466,7 +482,7 @@ function DescriptionsNode({ node }: { node: ASTNode<DescriptionsNodeProps> }) {
     3: 'md:grid-cols-3',
   } as const
   return (
-    <div className="grid gap-3">
+    <div {...editorNodeAttrs(node.id)} className="grid gap-3">
       {node.props.title ? (
         <h4 className="m-0 text-sm font-semibold">{node.props.title}</h4>
       ) : null}
@@ -484,7 +500,7 @@ function DescriptionsNode({ node }: { node: ASTNode<DescriptionsNodeProps> }) {
 
 function TreeNode({ node }: { node: ASTNode<TreeNodeProps> }) {
   return (
-    <Card>
+    <Card {...editorNodeAttrs(node.id)}>
       <CardHeader>
         <CardTitle>{node.props.title ?? 'Tree'}</CardTitle>
       </CardHeader>
@@ -520,7 +536,7 @@ function TreeItems({ items }: { items: TreeItem[] }) {
 function TreeTableNode({ node }: { node: ASTNode<TreeTableNodeProps> }) {
   const rows = flattenTreeItems(node.props.items)
   return (
-    <Card>
+    <Card {...editorNodeAttrs(node.id)}>
       <CardHeader>
         <CardTitle>{node.props.title ?? 'Tree Table'}</CardTitle>
       </CardHeader>
@@ -552,17 +568,18 @@ function TreeTableNode({ node }: { node: ASTNode<TreeTableNodeProps> }) {
 
 function HeadingNode({ node }: { node: ASTNode<HeadingNodeProps> }) {
   if (node.props.level === 1) {
-    return <h1 className="m-0 text-2xl font-bold">{node.props.text}</h1>
+    return <h1 {...editorNodeAttrs(node.id)} className="m-0 text-2xl font-bold">{node.props.text}</h1>
   }
   if (node.props.level === 2) {
-    return <h2 className="m-0 text-xl font-bold">{node.props.text}</h2>
+    return <h2 {...editorNodeAttrs(node.id)} className="m-0 text-xl font-bold">{node.props.text}</h2>
   }
-  return <h3 className="m-0 text-base font-semibold">{node.props.text}</h3>
+  return <h3 {...editorNodeAttrs(node.id)} className="m-0 text-base font-semibold">{node.props.text}</h3>
 }
 
 function TextNode({ node }: { node: ASTNode<TextNodeProps> }) {
   return (
     <p
+      {...editorNodeAttrs(node.id)}
       className={
         node.props.tone === 'muted'
           ? 'm-0 text-sm text-muted-foreground'
@@ -579,6 +596,7 @@ function ButtonNode({ node }: { node: ASTNode<ButtonNodeProps> }) {
 
   return (
     <Button
+      {...editorNodeAttrs(node.id)}
       data-action-id={node.props.actionId}
       onClick={() => emit('button.click', node.id, {})}
       variant={
@@ -606,7 +624,7 @@ function FormNode({ node }: { node: ASTNode<FormNodeProps> }) {
 
   return (
     <FormContext.Provider value={{ formId: node.id, values }}>
-      <form className="grid gap-4" onSubmit={handleSubmit}>
+      <form {...editorNodeAttrs(node.id)} className="grid gap-4" onSubmit={handleSubmit}>
       {node.children?.map((child) => (
         <NodeRenderer key={child.id} node={child} />
       ))}
@@ -788,6 +806,7 @@ function FieldNode({ node }: { node: ASTNode<FieldNodeProps> }) {
 
   return (
     <div
+      {...editorNodeAttrs(node.id)}
       className={`grid gap-2 sm:grid-cols-[104px_minmax(0,1fr)] ${
         multilineField ? 'sm:items-start' : 'sm:items-center'
       }`}
@@ -817,7 +836,7 @@ function DialogNode({ node }: { node: ASTNode<DialogNodeProps> }) {
     node.props.triggerMode ?? (node.props.hideTrigger ? 'external' : 'inline')
   const showTrigger = triggerMode === 'inline' && !node.props.hideTrigger
   return (
-    <div>
+    <div {...editorNodeAttrs(node.id)}>
       {showTrigger ? (
         <Button
           onClick={() => emit('dialog.openRequest', node.id, {})}
@@ -851,7 +870,7 @@ function DrawerNode({ node }: { node: ASTNode<DrawerNodeProps> }) {
   const { emit, state } = useRuntime()
   const open = state.ui.dialogs[node.id] ?? false
   return (
-    <div>
+    <div {...editorNodeAttrs(node.id)}>
       <Button onClick={() => emit('dialog.openRequest', node.id, {})}>
         {node.props.triggerLabel}
       </Button>
@@ -884,6 +903,7 @@ function TabsNode({ node }: { node: ASTNode<TabsNodeProps> }) {
     (child) => child.type === 'tab-panel',
   ) as unknown as Array<ASTNode<TabPanelNodeProps>>
   return (
+    <div {...editorNodeAttrs(node.id)}>
     <Tabs defaultValue={node.props.defaultValue}>
       <TabsList>
         {panels.map((panel) => (
@@ -905,12 +925,13 @@ function TabsNode({ node }: { node: ASTNode<TabsNodeProps> }) {
         </TabsContent>
       ))}
     </Tabs>
+    </div>
   )
 }
 
 function TabPanelNode({ node }: { node: ASTNode<TabPanelNodeProps> }) {
   return (
-    <div className="grid gap-4">
+    <div {...editorNodeAttrs(node.id)} className="grid gap-4">
       {node.children?.map((child) => (
         <NodeRenderer key={child.id} node={child} />
       ))}
@@ -1225,7 +1246,7 @@ function DataTableNode({ node }: { node: ASTNode<DataTableNodeProps> }) {
   }
 
   return (
-    <Card className="overflow-hidden">
+    <Card {...editorNodeAttrs(node.id)} className="overflow-hidden">
       <div className="flex flex-col gap-3 border-b border-border bg-muted/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="text-sm font-semibold">DataTable</div>

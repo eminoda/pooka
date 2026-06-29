@@ -109,7 +109,12 @@ export function ProductShell({ children }: ProductShellProps) {
   const fullWidth = pathname.startsWith('/playground')
 
   return (
-    <main className="min-h-screen bg-background">
+    <main
+      className={cn(
+        'min-h-screen bg-background',
+        fullWidth && 'flex h-screen flex-col overflow-hidden',
+      )}
+    >
       <header className="sticky top-0 z-40 border-b border-border/80 bg-background/95 backdrop-blur">
         <div
           className={cn(
@@ -183,7 +188,9 @@ export function ProductShell({ children }: ProductShellProps) {
       <div
         className={cn(
           'mx-auto w-full',
-          fullWidth ? 'max-w-none px-0 pb-0' : 'max-w-[1600px] px-5 pb-8 md:px-8',
+          fullWidth
+            ? 'min-h-0 flex-1 overflow-hidden max-w-none px-0 pb-0'
+            : 'max-w-[1600px] px-5 pb-8 md:px-8',
         )}
       >
         {children}

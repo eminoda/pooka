@@ -171,37 +171,112 @@ Production 补充：
 
 - 让用户不只通过聊天改页面，也能用可视化方式选择、编辑、回看。
 - Playground 成为 Agent 改动的可观测工作台。
+- 建立接近成熟低代码编辑器的“点选、定位、修改、验证、回退”闭环。
+- 所有可视化编辑最终仍落回 Tool / DocumentTransaction，不允许 UI 直接改 `PageDocument`。
+- Preview、AST Tree、Inspector、属性面板共享同一份编辑器级 selection state；selection 不写入 `PageDocument`。
 
 怎么做：
 
-- [ ] AST Tree 展示节点层级。
-- [ ] Preview 点击选中节点，同步 Inspector 和属性面板。
-- [ ] 属性面板编辑 props / features，并生成 transaction。
-- [ ] 支持节点复制、删除、移动、插入。
-- [ ] 展示 transaction timeline、diff、checkpoint。
-- [ ] 展示 AI 收到的 Context Projection。
-- [ ] 展示 Tool Call 参数、Capability 决策、Policy 决策。
-- [ ] 展示 Renderer / Runtime 错误。
-- [ ] 支持 Desktop / Tablet / Mobile 预览尺寸。
+#### P3.1 · 编辑器状态与 Selection Model
+
+- [x] 设计 `EditorSelectionState`：`selectedNodeId`、`hoveredNodeId`、`focusedPanel`、`selectionSource`。
+- [x] 设计 `EditorViewportState`：预览尺寸、缩放、滚动位置、框选 overlay 状态。
+- [x] selection 只保存在 playground/editor state，不进入 `PageDocument`。
+- [x] selection 变化时同步 AST Tree、Preview overlay、Inspector、属性面板。
+- [x] 为后续 Context Resolver 输出 `SelectionContext` 预留结构。
+
+#### P3.2 · AST Tree / Document Outline
+
+- [x] AST Tree 展示 `PageDocument.root` 节点层级。
+- [x] 支持节点展开、收缩、递归层级展示。
+- [x] 展示节点类型、节点 ID、关键业务标题，例如 table title、field label、dialog title。
+- [x] 高亮 selected / hovered / recently changed 节点。
+- [x] 支持定位到节点：点击树节点后 Preview 对应组件出现高亮框。
+- [x] 支持基础按钮菜单：复制、删除、移动、插入。
+- [x] 禁止在 AST Tree 内直接改 JSON；所有修改调用 Tool。
+
+#### P3.3 · Preview 可视化选中与 Overlay
+
+- [x] Renderer 输出稳定 `data-pooka-node-id` 标记，供 Preview overlay 定位。
+- [x] Preview hover 组件时展示悬浮描边和节点标签。
+- [x] Preview click 组件时选中节点，并同步 AST Tree / Inspector / 属性面板。
+- [x] 选中节点时展示持久高亮框，支持滚动后重新计算位置。
+- [x] 支持从 AST Tree 反向定位 Preview 节点并滚动到可见区域。
+- [x] Overlay 只属于编辑器层，不写入 RuntimeState，也不污染最终渲染结果。
+
+#### P3.4 · 属性面板 / Props & Feature Inspector
+
+- [x] 根据当前节点 props 动态生成基础编辑表单。
+- [x] 根据当前节点 features 动态生成 feature config JSON 编辑器。
+- [x] 支持基础类型：string、number、boolean、array、object。
+- [x] 支持字段级 JSON 校验，并展示 document diagnostics。
+- [x] props 修改生成 `node.props.update` transaction。
+- [x] feature 修改生成 `feature.update` transaction。
+- [x] 支持只读查看 selection、transaction、diagnostics 等引用上下文摘要。
+- [x] 属性面板不能绕过 Transaction 直接 mutate document。
+
+#### P3.5 · 节点结构编辑
+
+- [x] 支持节点复制、删除、移动、插入。
+- [ ] 插入节点时基于 Node Definition 过滤允许的 parent / child 类型。
+- [ ] 删除节点前展示引用影响，例如 binding、eventBinding、action input、feature config。
+- [x] 移动节点时通过 transaction validation 校验结构合法性。
+- [x] 复杂结构操作必须生成可回撤 transaction。
+- [x] MVP 先支持按钮操作；拖拽、吸附线、快捷键放到 Production。
+
+#### P3.6 · Transaction Timeline / Diff / Checkpoint
+
+- [x] 展示 transaction timeline：来源、时间、reason、changedNodeIds。
+- [x] 展示语义 diff 摘要：节点新增、节点删除、props 修改、feature 修改、resource 修改。
+- [ ] 支持点击 diff 条目定位 AST Tree 与 Preview 节点。
+- [x] 支持 undo / redo，并展示 transaction 结果。
+- [x] 支持手动 checkpoint，用于 AI 大改前后对比。
+- [x] 区分用户可视化操作、AI Tool 操作、系统 migration 操作的展示字段。
+
+#### P3.7 · Agent / Tool 可观测面板
+
+- [x] 展示 AI 收到的 Context Projection 摘要。
+- [x] 展示 Tool / Transaction 参数、结果、diagnostics 摘要。
+- [x] 展示 Capability 决策与 Policy 决策摘要。
+- [x] 展示 Renderer / Runtime / Tool 错误摘要。
+- [x] 展示最近 changedNodeIds 与当前 selection 的关联。
+- [ ] 支持把某个错误或节点作为后续 Agent 输入上下文。
+
+#### P3.8 · 多尺寸 Preview
+
+- [x] 支持 Desktop / Tablet / Mobile 预览尺寸。
+- [x] 支持预览缩放与居中。
+- [x] 支持尺寸切换后 overlay 重新计算。
+- [x] MVP 只做同源 iframe 尺寸切换；严格 sandbox、CSP、跨域代理放到 Production。
 
 涉及代码范围：
 
 - `apps/web/src/components/playground-*`
 - `apps/web/src/components/preview-*`
+- `apps/web/src/components/document-inspector.tsx`
 - `packages/document-core`
 - `packages/protocol`
 - `packages/tool-core`
+- `packages/renderer-react`
+- `packages/runtime-core`
 
 MVP 验收：
 
-- 用户可以选中节点、编辑属性、查看 diff、撤销/重做。
-- Agent 每次修改的上下文、工具调用、事务结果都可见。
+- 用户可以在 Preview 中 hover / click 组件，并看到框选和选中效果。
+- 用户可以在 AST Tree 中展开/收缩节点，并与 Preview 双向同步选中。
+- 用户可以在属性面板编辑常见 props / feature config，修改必须生成 Tool / Transaction。
+- 用户可以查看 transaction timeline、语义 diff、changedNodeIds，并执行 undo / redo。
+- 用户可以查看 Agent Context、Tool Call、Capability / Policy 决策和错误诊断。
+- P3 不要求拖拽布局、插件化属性编辑器或跨域安全沙箱。
 
 Production 补充：
 
 - 拖拽布局、吸附线、快捷键、命令面板。
 - Preview sandbox / CSP / 跨域资源代理。
 - Accessibility Inspector。
+- 属性面板插件化 contribution。
+- 大文档虚拟树、搜索、过滤、批量选择。
+- Visual regression 与编辑器 E2E。
 
 ### P4 · Agent 与 Context Resolver
 
