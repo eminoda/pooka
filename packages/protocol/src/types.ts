@@ -77,6 +77,16 @@ export interface PageNodeProps {
 export interface DataTableNodeProps {
   queryId: string
   rowKey: string
+  toolbarActions?: ToolbarAction[]
+}
+
+export interface ToolbarAction {
+  id: string
+  label: string
+  actionId: string
+  group: 'primary' | 'batch' | 'view' | 'query'
+  tone?: 'default' | 'primary' | 'secondary' | 'destructive'
+  requireSelection?: boolean
 }
 
 export interface TableColumnNodeProps {
@@ -189,6 +199,8 @@ export interface DialogNodeProps {
   title: string
   description?: string
   triggerLabel: string
+  triggerMode?: 'inline' | 'external' | 'none'
+  hideTrigger?: boolean
 }
 
 export interface DrawerNodeProps {
@@ -310,6 +322,18 @@ export interface PageDocument {
   }
 }
 
+export type DocumentResourceCollection =
+  | 'actions'
+  | 'queries'
+  | 'bindings'
+  | 'eventBindings'
+
+export type DocumentResourceItem =
+  | RuntimeActionDefinition
+  | QueryDefinition
+  | BindingDefinition
+  | EventBinding
+
 export interface AddNodeOperation {
   op: 'node.add'
   parentId: string
@@ -357,6 +381,26 @@ export interface RemoveFeatureOperation {
   featureType: string
 }
 
+export interface AddResourceOperation {
+  op: 'resource.add'
+  collection: DocumentResourceCollection
+  item: DocumentResourceItem
+}
+
+export interface UpdateResourceOperation {
+  op: 'resource.update'
+  collection: DocumentResourceCollection
+  id: string
+  changes: Record<string, unknown>
+  unset?: string[]
+}
+
+export interface RemoveResourceOperation {
+  op: 'resource.remove'
+  collection: DocumentResourceCollection
+  id: string
+}
+
 export type PatchOperation =
   | AddNodeOperation
   | RemoveNodeOperation
@@ -365,6 +409,9 @@ export type PatchOperation =
   | AddFeatureOperation
   | UpdateFeatureOperation
   | RemoveFeatureOperation
+  | AddResourceOperation
+  | UpdateResourceOperation
+  | RemoveResourceOperation
 
 export interface DocumentTransaction {
   id: string

@@ -129,6 +129,7 @@ interface RuntimeContextValue {
   runtimeId: string
   state: ReturnType<RuntimeStore['getSnapshot']>
   emit(type: string, sourceNodeId: string, payload?: unknown): Promise<void>
+  runAction(actionId: string, sourceNodeId: string, payload?: unknown): Promise<void>
   setFormValue(formId: string, name: string, value: unknown): void
 }
 
@@ -210,6 +211,22 @@ function RuntimeDocument({ document }: { document: PageDocument }) {
     }
   }
 
+  async function runAction(
+    actionId: string,
+    sourceNodeId: string,
+    payload: unknown = {},
+  ) {
+    const event: UIEvent = {
+      id: crypto.randomUUID(),
+      type: 'runtime.actionRequest',
+      sourceNodeId,
+      runtimeId,
+      payload,
+      occurredAt: new Date().toISOString(),
+    }
+    await runActionChain([actionId], event)
+  }
+
   function setFormValue(formId: string, name: string, value: unknown) {
     const currentValues = store.getSnapshot().forms[formId]?.values ?? {}
     store.mutate({
@@ -223,7 +240,7 @@ function RuntimeDocument({ document }: { document: PageDocument }) {
   }
 
   return (
-    <RuntimeContext.Provider value={{ document, runtimeId, state, emit, setFormValue }}>
+    <RuntimeContext.Provider value={{ document, runtimeId, state, emit, runAction, setFormValue }}>
       <NodeRenderer node={document.root} />
       <FeedbackMessages />
     </RuntimeContext.Provider>
@@ -796,16 +813,18 @@ function FieldNode({ node }: { node: ASTNode<FieldNodeProps> }) {
 function DialogNode({ node }: { node: ASTNode<DialogNodeProps> }) {
   const { emit, state } = useRuntime()
   const open = state.ui.dialogs[node.id] ?? false
-  const hideTrigger = (node.props as DialogNodeProps & { hideTrigger?: boolean }).hideTrigger
+  const triggerMode =
+    node.props.triggerMode ?? (node.props.hideTrigger ? 'external' : 'inline')
+  const showTrigger = triggerMode === 'inline' && !node.props.hideTrigger
   return (
     <div>
-      {hideTrigger ? null : (
+      {showTrigger ? (
         <Button
           onClick={() => emit('dialog.openRequest', node.id, {})}
         >
           {node.props.triggerLabel}
         </Button>
-      )}
+      ) : null}
       <Dialog
         onOpenChange={(nextOpen) =>
           emit(nextOpen ? 'dialog.openRequest' : 'dialog.closeRequest', node.id, {})
@@ -900,7 +919,7 @@ function TabPanelNode({ node }: { node: ASTNode<TabPanelNodeProps> }) {
 }
 
 function DataTableNode({ node }: { node: ASTNode<DataTableNodeProps> }) {
-  const { document, emit } = useRuntime()
+  const { document, emit, runAction } = useRuntime()
   const paginationFeature = node.features?.find(
     (feature) => feature.type === 'table.pagination',
   )
@@ -994,7 +1013,7 @@ function DataTableNode({ node }: { node: ASTNode<DataTableNodeProps> }) {
   })
   const queryParamString = queryParams.toString()
   const savedViewStorageKey = `pooka.tableView.${document.documentId}.${node.id}`
-  const createDialog = findDialogByTitle(document.root, '新增用户')
+  const toolbarActions = getToolbarActions(node.props.toolbarActions)
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -1215,11 +1234,24 @@ function DataTableNode({ node }: { node: ASTNode<DataTableNodeProps> }) {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {createDialog ? (
-            <Button onClick={() => emit('dialog.openRequest', createDialog.id, {})} size="sm">
-              {(createDialog.props as DialogNodeProps).triggerLabel}
-            </Button>
-          ) : null}
+          {toolbarActions
+            .filter((action) => action.group === 'primary')
+            .map((action) => (
+              <Button
+                disabled={action.requireSelection === true && selectedRows.length === 0}
+                key={action.id}
+                onClick={() =>
+                  runAction(action.actionId, node.id, {
+                    actionId: action.id,
+                    rows: selectedRows,
+                    rowIds: selectedRows.map((row) => getDataRowId(row, node.props.rowKey)),
+                  })}
+                size="sm"
+                variant={getToolbarActionVariant(action.tone)}
+              >
+                {action.label}
+              </Button>
+            ))}
           {batchActionsFeature ? (
             <>
               <Badge variant="outline">已选 {selectedRows.length}</Badge>
@@ -1571,6 +1603,31 @@ function getAdvancedSearchFields(value: unknown): Array<{
   )
 }
 
+type ToolbarActionConfig = NonNullable<DataTableNodeProps['toolbarActions']>[number]
+
+function getToolbarActions(value: unknown): ToolbarActionConfig[] {
+  if (!Array.isArray(value)) return []
+  return value.filter(
+    (item): item is ToolbarActionConfig =>
+      typeof item === 'object' &&
+      item !== null &&
+      typeof item.id === 'string' &&
+      typeof item.label === 'string' &&
+      typeof item.actionId === 'string' &&
+      ['primary', 'batch', 'view', 'query'].includes(
+        String((item as { group?: unknown }).group),
+      ),
+  )
+}
+
+function getToolbarActionVariant(
+  tone: ToolbarActionConfig['tone'],
+): 'default' | 'secondary' | 'destructive' | 'ghost' {
+  if (tone === 'destructive') return 'destructive'
+  if (tone === 'secondary') return 'secondary'
+  return 'default'
+}
+
 function flattenTreeItems(
   items: TreeItem[],
   depth = 0,
@@ -1579,16 +1636,4 @@ function flattenTreeItems(
     { item, depth },
     ...flattenTreeItems(item.children ?? [], depth + 1),
   ])
-}
-
-function findDialogByTitle(node: ASTNode, title: string): ASTNode<DialogNodeProps> | undefined {
-  if (node.type === 'dialog') {
-    const props = node.props as unknown as DialogNodeProps
-    if (props.title === title) return node as unknown as ASTNode<DialogNodeProps>
-  }
-  for (const child of node.children ?? []) {
-    const match = findDialogByTitle(child, title)
-    if (match) return match
-  }
-  return undefined
 }

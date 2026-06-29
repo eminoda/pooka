@@ -187,6 +187,15 @@ export function createCrudDocument(): PageDocument {
               props: {
                 queryId: 'query_users',
                 rowKey: 'id',
+                toolbarActions: [
+                  {
+                    id: 'create_user',
+                    label: '新增用户',
+                    actionId: 'action_open_create_dialog',
+                    group: 'primary',
+                    tone: 'primary',
+                  },
+                ],
               },
               features: [
                 {
@@ -334,7 +343,7 @@ export function createCrudDocument(): PageDocument {
             title: '新增用户',
             description: '填写用户基础资料。',
             triggerLabel: '新增用户',
-            hideTrigger: true,
+            triggerMode: 'external',
           },
           children: [
             {
@@ -393,7 +402,7 @@ export function createCrudDocument(): PageDocument {
             title: '编辑用户',
             description: '点击表格中的编辑按钮后，这里会自动回填当前行数据。',
             triggerLabel: '打开编辑弹框',
-            hideTrigger: true,
+            triggerMode: 'external',
           },
           children: [
             {

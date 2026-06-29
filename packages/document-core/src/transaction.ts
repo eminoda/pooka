@@ -1,5 +1,7 @@
 import type {
   ASTNode,
+  DocumentResourceCollection,
+  DocumentResourceItem,
   DocumentTransaction,
   PageDocument,
   PatchOperation,
@@ -25,13 +27,14 @@ export function applyDocumentTransaction(
     }
   }
 
-  const root = cloneNode(document.root)
+  const nextDocument: PageDocument = structuredClone(document)
+  nextDocument.root = cloneNode(document.root)
   const changedNodeIds: string[] = []
   const inverseOperations: PatchOperation[] = []
 
   for (const operation of transaction.operations) {
     const diagnostic = applyOperation(
-      root,
+      nextDocument,
       operation,
       changedNodeIds,
       inverseOperations,
@@ -46,14 +49,15 @@ export function applyDocumentTransaction(
     }
   }
 
-  const nextDocument: PageDocument = {
-    ...document,
-    revision: document.revision + 1,
-    root,
-    metadata: {
-      ...document.metadata,
-      updatedAt: transaction.metadata.createdAt,
-    },
+  nextDocument.revision = document.revision + 1
+  nextDocument.metadata = {
+    ...nextDocument.metadata,
+    title:
+      nextDocument.root.type === 'page' &&
+      typeof nextDocument.root.props.title === 'string'
+        ? nextDocument.root.props.title
+        : nextDocument.metadata.title,
+    updatedAt: transaction.metadata.createdAt,
   }
   const diagnostics = validateDocument(nextDocument)
 
@@ -88,11 +92,12 @@ export function applyDocumentTransaction(
 }
 
 function applyOperation(
-  root: ASTNode,
+  document: PageDocument,
   operation: PatchOperation,
   changedNodeIds: string[],
   inverseOperations: PatchOperation[],
 ) {
+  const root = document.root
   switch (operation.op) {
     case 'node.add': {
       const parent = findNode(root, operation.parentId)?.node
@@ -236,7 +241,69 @@ function applyOperation(
       changedNodeIds.push(node.id)
       return
     }
+    case 'resource.add': {
+      const collection = getResourceCollection(document, operation.collection)
+      if (collection.some((item) => item.id === operation.item.id)) {
+        return duplicateResource(operation.collection, operation.item.id)
+      }
+      collection.push(structuredClone(operation.item))
+      inverseOperations.push({
+        op: 'resource.remove',
+        collection: operation.collection,
+        id: operation.item.id,
+      })
+      return
+    }
+    case 'resource.update': {
+      const collection = getResourceCollection(document, operation.collection)
+      const item = collection.find((entry) => entry.id === operation.id)
+      if (!item) return missingResource(operation.collection, operation.id)
+
+      const previousValues: Record<string, unknown> = {}
+      const inverseUnset: string[] = []
+      for (const key of Object.keys(operation.changes)) {
+        if (key in item) previousValues[key] = item[key as keyof typeof item]
+        else inverseUnset.push(key)
+      }
+      for (const key of operation.unset ?? []) {
+        if (key in item) previousValues[key] = item[key as keyof typeof item]
+      }
+      inverseOperations.push({
+        op: 'resource.update',
+        collection: operation.collection,
+        id: operation.id,
+        changes: previousValues,
+        ...(inverseUnset.length > 0 ? { unset: inverseUnset } : {}),
+      })
+      Object.assign(item, operation.changes)
+      const mutableItem = item as unknown as Record<string, unknown>
+      for (const key of operation.unset ?? []) {
+        delete mutableItem[key]
+      }
+      return
+    }
+    case 'resource.remove': {
+      const collection = getResourceCollection(document, operation.collection)
+      const index = collection.findIndex((item) => item.id === operation.id)
+      if (index < 0) return missingResource(operation.collection, operation.id)
+      const [removed] = collection.splice(index, 1)
+      if (removed) {
+        inverseOperations.push({
+          op: 'resource.add',
+          collection: operation.collection,
+          item: structuredClone(removed),
+        })
+      }
+      return
+    }
   }
+}
+
+function getResourceCollection(
+  document: PageDocument,
+  collection: DocumentResourceCollection,
+): DocumentResourceItem[] {
+  return document[collection] as DocumentResourceItem[]
 }
 
 function missingNode(nodeId: string) {
@@ -245,5 +312,21 @@ function missingNode(nodeId: string) {
     severity: 'error' as const,
     message: `Node not found: ${nodeId}`,
     nodeId,
+  }
+}
+
+function missingResource(collection: DocumentResourceCollection, id: string) {
+  return {
+    code: 'DOCUMENT_RESOURCE_NOT_FOUND',
+    severity: 'error' as const,
+    message: `Resource not found in ${collection}: ${id}`,
+  }
+}
+
+function duplicateResource(collection: DocumentResourceCollection, id: string) {
+  return {
+    code: 'DOCUMENT_RESOURCE_ALREADY_EXISTS',
+    severity: 'error' as const,
+    message: `Resource already exists in ${collection}: ${id}`,
   }
 }

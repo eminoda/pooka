@@ -10,6 +10,8 @@ import {
   astNodeSchema,
   type ASTNode,
   type BindingDefinition,
+  type DocumentResourceCollection,
+  type DocumentResourceItem,
   type DocumentTransaction,
   type EventBinding,
   type FeatureInstance,
@@ -39,43 +41,62 @@ function transaction(
   }
 }
 
-function replaceDocument(
+function resourceTransaction(
   document: PageDocument,
+  collection: DocumentResourceCollection,
+  operation: 'add',
+  item: DocumentResourceItem,
   reason: string,
-  mutate: (draft: PageDocument) => void,
-): { kind: 'document.replace'; document: PageDocument } {
-  const draft = structuredClone(document)
-  mutate(draft)
-  draft.revision = document.revision + 1
-  draft.metadata.updatedAt = new Date().toISOString()
-  if (draft.root.type === 'page' && typeof draft.root.props.title === 'string') {
-    draft.metadata.title = draft.root.props.title
+): { kind: 'document.transaction'; transaction: DocumentTransaction }
+function resourceTransaction(
+  document: PageDocument,
+  collection: DocumentResourceCollection,
+  operation: 'update',
+  item: {
+    id: string
+    changes: Record<string, unknown>
+    unset?: string[]
+  },
+  reason: string,
+): { kind: 'document.transaction'; transaction: DocumentTransaction }
+function resourceTransaction(
+  document: PageDocument,
+  collection: DocumentResourceCollection,
+  operation: 'add' | 'update',
+  item:
+    | DocumentResourceItem
+    | { id: string; changes: Record<string, unknown>; unset?: string[] },
+  reason: string,
+): { kind: 'document.transaction'; transaction: DocumentTransaction } {
+  if (operation === 'add') {
+    return {
+      kind: 'document.transaction',
+      transaction: transaction(
+        document,
+        { op: 'resource.add', collection, item: item as DocumentResourceItem },
+        reason,
+      ),
+    }
+  }
+  const updateItem = item as {
+    id: string
+    changes: Record<string, unknown>
+    unset?: string[]
   }
   return {
-    kind: 'document.replace',
-    document: draft,
+    kind: 'document.transaction',
+    transaction: transaction(
+      document,
+      {
+        op: 'resource.update',
+        collection,
+        id: updateItem.id,
+        changes: updateItem.changes,
+        ...(updateItem.unset?.length ? { unset: updateItem.unset } : {}),
+      },
+      reason,
+    ),
   }
-}
-
-function updateCollectionItem<
-  TItem extends { id: string },
->(
-  items: TItem[],
-  id: string,
-  changes: Record<string, unknown>,
-  unset: string[] = [],
-): boolean {
-  const index = items.findIndex((item) => item.id === id)
-  if (index < 0) return false
-  const next = {
-    ...items[index],
-    ...changes,
-  } as TItem
-  for (const key of unset) {
-    delete (next as Record<string, unknown>)[key]
-  }
-  items[index] = next
-  return true
 }
 
 const templateSchema = z.object({
@@ -189,9 +210,18 @@ const pageUpdateTitle: RegisteredTool<{ title: string }> = {
   requiredCapabilities: ['page.update'],
   execute(input, context) {
     const document = requireDocument(context.document)
-    return replaceDocument(document, 'Update page title', (draft) => {
-      draft.root.props.title = input.title
-    })
+    return {
+      kind: 'document.transaction',
+      transaction: transaction(
+        document,
+        {
+          op: 'node.props.update',
+          nodeId: document.root.id,
+          changes: { title: input.title },
+        },
+        'Update page title',
+      ),
+    }
   },
 }
 
@@ -381,6 +411,9 @@ const featureManageSchema = z.object({
     'table.columnVisibility',
     'table.batchActions',
     'table.rowActions',
+    'table.inlineEdit',
+    'table.expandableRow',
+    'table.savedView',
   ]),
   config: z.record(z.unknown()).default({}),
 })
@@ -562,17 +595,15 @@ const actionAdd: RegisteredTool<{ action: z.infer<typeof runtimeActionSchema> }>
   requiredCapabilities: ['action.add'],
   execute(input, context) {
     const document = requireDocument(context.document)
-    return replaceDocument(document, 'Add action', (draft) => {
-      const action: RuntimeActionDefinition = {
-        id: input.action.id,
-        type: input.action.type,
-        version: input.action.version,
-        ...(input.action.input !== undefined ? { input: input.action.input } : {}),
-        ...(input.action.onSuccess !== undefined ? { onSuccess: input.action.onSuccess } : {}),
-        ...(input.action.onError !== undefined ? { onError: input.action.onError } : {}),
-      }
-      draft.actions.push(action)
-    })
+    const action: RuntimeActionDefinition = {
+      id: input.action.id,
+      type: input.action.type,
+      version: input.action.version,
+      ...(input.action.input !== undefined ? { input: input.action.input } : {}),
+      ...(input.action.onSuccess !== undefined ? { onSuccess: input.action.onSuccess } : {}),
+      ...(input.action.onError !== undefined ? { onError: input.action.onError } : {}),
+    }
+    return resourceTransaction(document, 'actions', 'add', action, 'Add action')
   },
 }
 
@@ -585,9 +616,17 @@ const actionUpdate: RegisteredTool<z.infer<typeof actionUpdateSchema>> = {
   requiredCapabilities: ['action.update'],
   execute(input, context) {
     const document = requireDocument(context.document)
-    return replaceDocument(document, 'Update action', (draft) => {
-      updateCollectionItem(draft.actions, input.actionId, input.changes, input.unset)
-    })
+    return resourceTransaction(
+      document,
+      'actions',
+      'update',
+      {
+        id: input.actionId,
+        changes: input.changes,
+        ...(input.unset?.length ? { unset: input.unset } : {}),
+      },
+      'Update action',
+    )
   },
 }
 
@@ -608,16 +647,14 @@ const queryAdd: RegisteredTool<{ query: z.infer<typeof querySchema> }> = {
   requiredCapabilities: ['query.add'],
   execute(input, context) {
     const document = requireDocument(context.document)
-    return replaceDocument(document, 'Add query', (draft) => {
-      const query: QueryDefinition = {
-        id: input.query.id,
-        dataSourceId: input.query.dataSourceId,
-        method: input.query.method,
-        path: input.query.path,
-        ...(input.query.params !== undefined ? { params: input.query.params } : {}),
-      }
-      draft.queries.push(query)
-    })
+    const query: QueryDefinition = {
+      id: input.query.id,
+      dataSourceId: input.query.dataSourceId,
+      method: input.query.method,
+      path: input.query.path,
+      ...(input.query.params !== undefined ? { params: input.query.params } : {}),
+    }
+    return resourceTransaction(document, 'queries', 'add', query, 'Add query')
   },
 }
 
@@ -630,9 +667,17 @@ const queryUpdate: RegisteredTool<z.infer<typeof queryUpdateSchema>> = {
   requiredCapabilities: ['query.update'],
   execute(input, context) {
     const document = requireDocument(context.document)
-    return replaceDocument(document, 'Update query', (draft) => {
-      updateCollectionItem(draft.queries, input.queryId, input.changes, input.unset)
-    })
+    return resourceTransaction(
+      document,
+      'queries',
+      'update',
+      {
+        id: input.queryId,
+        changes: input.changes,
+        ...(input.unset?.length ? { unset: input.unset } : {}),
+      },
+      'Update query',
+    )
   },
 }
 
@@ -654,9 +699,13 @@ const bindingAdd: RegisteredTool<{ binding: z.infer<typeof bindingSchema> }> = {
   requiredCapabilities: ['binding.add'],
   execute(input, context) {
     const document = requireDocument(context.document)
-    return replaceDocument(document, 'Add binding', (draft) => {
-      draft.bindings.push(input.binding as BindingDefinition)
-    })
+    return resourceTransaction(
+      document,
+      'bindings',
+      'add',
+      input.binding as BindingDefinition,
+      'Add binding',
+    )
   },
 }
 
@@ -669,9 +718,17 @@ const bindingUpdate: RegisteredTool<z.infer<typeof bindingUpdateSchema>> = {
   requiredCapabilities: ['binding.update'],
   execute(input, context) {
     const document = requireDocument(context.document)
-    return replaceDocument(document, 'Update binding', (draft) => {
-      updateCollectionItem(draft.bindings, input.bindingId, input.changes, input.unset)
-    })
+    return resourceTransaction(
+      document,
+      'bindings',
+      'update',
+      {
+        id: input.bindingId,
+        changes: input.changes,
+        ...(input.unset?.length ? { unset: input.unset } : {}),
+      },
+      'Update binding',
+    )
   },
 }
 
@@ -691,9 +748,13 @@ const eventBindingAdd: RegisteredTool<{ eventBinding: z.infer<typeof eventBindin
   requiredCapabilities: ['eventBinding.add'],
   execute(input, context) {
     const document = requireDocument(context.document)
-    return replaceDocument(document, 'Add event binding', (draft) => {
-      draft.eventBindings.push(input.eventBinding)
-    })
+    return resourceTransaction(
+      document,
+      'eventBindings',
+      'add',
+      input.eventBinding,
+      'Add event binding',
+    )
   },
 }
 
@@ -706,9 +767,17 @@ const eventBindingUpdate: RegisteredTool<z.infer<typeof eventBindingUpdateSchema
   requiredCapabilities: ['eventBinding.update'],
   execute(input, context) {
     const document = requireDocument(context.document)
-    return replaceDocument(document, 'Update event binding', (draft) => {
-      updateCollectionItem(draft.eventBindings, input.eventBindingId, input.changes, input.unset)
-    })
+    return resourceTransaction(
+      document,
+      'eventBindings',
+      'update',
+      {
+        id: input.eventBindingId,
+        changes: input.changes,
+        ...(input.unset?.length ? { unset: input.unset } : {}),
+      },
+      'Update event binding',
+    )
   },
 }
 

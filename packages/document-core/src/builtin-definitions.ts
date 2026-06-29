@@ -9,9 +9,19 @@ const pagePropsSchema = z.object({
   title: z.string().min(1),
 })
 
+const toolbarActionSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  actionId: z.string().min(1),
+  group: z.enum(['primary', 'batch', 'view', 'query']).default('primary'),
+  tone: z.enum(['default', 'primary', 'secondary', 'destructive']).optional(),
+  requireSelection: z.boolean().optional(),
+})
+
 const dataTablePropsSchema = z.object({
   queryId: z.string().min(1),
   rowKey: z.string().min(1),
+  toolbarActions: z.array(toolbarActionSchema).optional(),
 })
 
 const tableColumnPropsSchema = z.object({
@@ -126,6 +136,8 @@ const dialogPropsSchema = z.object({
   title: z.string().min(1),
   description: z.string().optional(),
   triggerLabel: z.string().min(1),
+  triggerMode: z.enum(['inline', 'external', 'none']).default('inline').optional(),
+  hideTrigger: z.boolean().optional(),
 })
 
 const drawerPropsSchema = z.object({

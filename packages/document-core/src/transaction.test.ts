@@ -61,4 +61,64 @@ describe('document transaction', () => {
     expect(result.ok).toBe(false)
     expect(result.diagnostics[0]?.code).toBe('DOCUMENT_REVISION_CONFLICT')
   })
+
+  it('adds and updates top-level resources with inverse transactions', () => {
+    const document = createCrudDocument()
+    const added = applyDocumentTransaction(document, {
+      id: 'tx_resource_add',
+      baseRevision: 0,
+      operations: [{
+        op: 'resource.add',
+        collection: 'actions',
+        item: {
+          id: 'action_test',
+          type: 'runtime.query.invalidate',
+          version: 1,
+          input: { queryId: 'query_users' },
+        },
+      }],
+      metadata: {
+        source: 'user',
+        createdAt: new Date().toISOString(),
+      },
+    })
+
+    expect(added.ok).toBe(true)
+    if (!added.ok) return
+    expect(added.document.actions.some((action) => action.id === 'action_test')).toBe(
+      true,
+    )
+    expect(added.inverseTransaction.operations[0]).toMatchObject({
+      op: 'resource.remove',
+      collection: 'actions',
+      id: 'action_test',
+    })
+
+    const updated = applyDocumentTransaction(added.document, {
+      id: 'tx_resource_update',
+      baseRevision: 1,
+      operations: [{
+        op: 'resource.update',
+        collection: 'actions',
+        id: 'action_test',
+        changes: { input: { queryId: 'query_users_next' } },
+      }],
+      metadata: {
+        source: 'user',
+        createdAt: new Date().toISOString(),
+      },
+    })
+
+    expect(updated.ok).toBe(true)
+    if (!updated.ok) return
+    expect(
+      updated.document.actions.find((action) => action.id === 'action_test')?.input,
+    ).toEqual({ queryId: 'query_users_next' })
+    expect(updated.inverseTransaction.operations[0]).toMatchObject({
+      op: 'resource.update',
+      collection: 'actions',
+      id: 'action_test',
+      changes: { input: { queryId: 'query_users' } },
+    })
+  })
 })
