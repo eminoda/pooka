@@ -224,6 +224,14 @@ Production 补充：
 - [x] 复杂结构操作必须生成可回撤 transaction。
 - [x] MVP 先支持按钮操作；拖拽、吸附线、快捷键放到 Production。
 
+To Do List（补充）：
+
+- [ ] 在插入面板增加“可插入节点类型”候选区，仅展示 Node Definition 允许的 child 类型。
+- [ ] 在执行 `node.add` 前增加 parent/child 兼容性校验提示，失败时给出可替代节点建议。
+- [ ] 增加删除前引用扫描：`bindings`、`eventBindings`、`actions`、feature config。
+- [ ] 删除确认弹窗展示“受影响引用列表 + 自动修复策略（删除/解绑/保留占位）”。
+- [ ] 将引用影响摘要写入 transaction metadata，便于 timeline 和审计查看。
+
 #### P3.6 · Transaction Timeline / Diff / Checkpoint
 
 - [x] 展示 transaction timeline：来源、时间、reason、changedNodeIds。
@@ -233,6 +241,13 @@ Production 补充：
 - [x] 支持手动 checkpoint，用于 AI 大改前后对比。
 - [x] 区分用户可视化操作、AI Tool 操作、系统 migration 操作的展示字段。
 
+To Do List（补充）：
+
+- [ ] timeline diff 条目支持点击后定位到 AST Tree 对应节点并展开父路径。
+- [ ] timeline diff 条目支持触发 Preview reveal，高亮对应节点（含不存在节点的降级提示）。
+- [ ] 当 diff 涉及多个节点时支持“上一个/下一个变更节点”快捷跳转。
+- [ ] 为 `resource.*` 变更补充定位策略（跳转到 Inspector 对应资源区而非 Preview）。
+
 #### P3.7 · Agent / Tool 可观测面板
 
 - [x] 展示 AI 收到的 Context Projection 摘要。
@@ -241,6 +256,13 @@ Production 补充：
 - [x] 展示 Renderer / Runtime / Tool 错误摘要。
 - [x] 展示最近 changedNodeIds 与当前 selection 的关联。
 - [ ] 支持把某个错误或节点作为后续 Agent 输入上下文。
+
+To Do List（补充）：
+
+- [ ] 增加“作为下一轮 Agent 上下文”按钮：支持从错误项、节点项一键注入 chat request。
+- [ ] 在上下文注入前展示预览（将追加的 SelectionContext/ErrorContext 片段）。
+- [ ] 支持管理注入队列（添加、移除、清空），并在 ChatPanel 显示当前生效项。
+- [ ] 记录每次注入来源（manual/auto）与时间，便于调试 Agent 输入来源。
 
 #### P3.8 · 多尺寸 Preview
 
@@ -298,6 +320,14 @@ Production 补充：
 - [x] 支持会话持久化与摘要压缩。
 - [x] 支持 Plan / Execute / Verify 多阶段 Agent。
 - [x] 支持 Diff Preview 与批量确认。
+
+To Do List（补充）：
+
+- [ ] 会话持久化接入 `packages/storage`：按 `conversationId` 持久化上下文摘要与关键 tool 轨迹。
+- [ ] 摘要压缩策略落地：超预算时按“最近变更 > 选中节点 > 旧消息”优先级压缩。
+- [ ] Plan / Execute / Verify 从静态描述升级为真实阶段状态流转（含失败回退）。
+- [ ] Diff Preview 增加待确认队列与批量确认/拒绝 API，禁止未确认 destructive 变更直接执行。
+- [ ] 在 `/api/chat` 增加上下文审计日志：budget 命中、截断字段、确认状态、阶段状态。
 
 涉及代码范围：
 
