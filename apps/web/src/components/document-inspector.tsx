@@ -1,5 +1,6 @@
 'use client'
 
+import type { AgentContext } from '@pooka/agent-core'
 import type { ASTNode, Diagnostic, PageDocument, PatchOperation } from '@pooka/protocol'
 import { Button } from '@pooka/ui/components/button'
 import { Checkbox } from '@pooka/ui/components/checkbox'
@@ -30,6 +31,7 @@ interface DocumentInspectorProps {
   selection: EditorSelectionState
   viewport: EditorViewportState
   selectedNode: ASTNode | undefined
+  agentContext: AgentContext
   diagnostics: Diagnostic[]
   transactions: TransactionLogEntry[]
   checkpoints: CheckpointEntry[]
@@ -67,6 +69,7 @@ export function DocumentInspector({
   selection,
   viewport,
   selectedNode,
+  agentContext,
   diagnostics,
   transactions,
   checkpoints,
@@ -131,6 +134,7 @@ export function DocumentInspector({
           transactions={transactions}
         />
         <ObservabilityPanel
+          agentContext={agentContext}
           diagnostics={diagnostics}
           document={document}
           selectedNode={selectedNode}
@@ -392,12 +396,14 @@ function TimelinePanel({
 }
 
 function ObservabilityPanel({
+  agentContext,
   document,
   selection,
   selectedNode,
   transactions,
   diagnostics,
 }: {
+  agentContext: AgentContext
   document: PageDocument
   selection: EditorSelectionState
   selectedNode: ASTNode | undefined
@@ -409,11 +415,46 @@ function ObservabilityPanel({
     <section className="rounded-lg border border-border p-3">
       <h3 className="m-0 text-sm font-semibold">Agent / Tool Observability</h3>
       <div className="mt-2 grid gap-1 text-xs text-muted-foreground">
+        <div>
+          AgentContext：{agentContext.version} · {agentContext.generatedAt}
+        </div>
         <div>Context Projection：document {document.documentId} · revision {document.revision}</div>
-        <div>SelectionContext：{selection.selectedNodeId ?? 'none'} · {selectedNode?.type ?? 'none'}</div>
+        <div>
+          SelectionContext：{agentContext.selection?.selectedNodeId ?? selection.selectedNodeId ?? 'none'} · {agentContext.selection?.selectedNode?.type ?? selectedNode?.type ?? 'none'}
+        </div>
+        <div>
+          Selection scope：children {agentContext.selection?.childNodeIds.length ?? 0} · siblings {agentContext.selection?.siblingNodeIds.length ?? 0}
+        </div>
+        <div>
+          Available tools：{agentContext.availableTools.length}
+        </div>
+        <div>
+          Context budget：nodes {agentContext.document.nodes.length}/{agentContext.budget.maxNodes} · tools {agentContext.availableTools.length}/{agentContext.budget.maxTools}
+        </div>
+        <div>
+          CapabilityContext：{agentContext.capability.capabilities.length} capabilities · {agentContext.capability.scope}
+        </div>
+        <div>
+          DataContext：{agentContext.data.dataSources.length} sources · {agentContext.data.queries.length} queries · {agentContext.data.fields.length} fields
+        </div>
+        <div>
+          ErrorContext：{agentContext.errors.errorCount} errors · {agentContext.errors.warningCount} warnings
+        </div>
+        <div>
+          RecentChangeContext：{agentContext.recentChanges.transactions.length} transactions · changed {agentContext.recentChanges.changedNodeIds.length} nodes
+        </div>
+        <div>
+          Plan/Execute/Verify：{agentContext.plan.stages.map((stage) => `${stage.name}:${stage.status}`).join(' / ')}
+        </div>
+        <div>
+          Diff Preview：{agentContext.diffPreview.pendingChanges.length} pending summaries · confirmation {agentContext.diffPreview.requiresConfirmation ? 'required' : 'not required'}
+        </div>
         <div>Tool / Transaction：{latest ? latest.reason : '暂无执行记录'}</div>
         <div>Capability：visual.edit allowed · Policy：local playground</div>
-        <div>Diagnostics：{diagnostics.length ? diagnostics.length : 'none'}</div>
+        <div>Diagnostics：{agentContext.diagnostics.length || diagnostics.length || 'none'}</div>
+      </div>
+      <div className="mt-2 rounded-md bg-muted/50 p-2 text-xs text-muted-foreground">
+        Conversation：{agentContext.conversation.persisted ? 'persisted summary' : 'ephemeral summary'} · messages {agentContext.conversation.messageCount}
       </div>
       {diagnostics.length ? (
         <div className="mt-2 grid gap-1">

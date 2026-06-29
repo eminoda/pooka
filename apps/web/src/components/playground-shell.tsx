@@ -6,6 +6,7 @@ import {
   findNode,
   validateDocument,
 } from '@pooka/document-core'
+import { resolveAgentContext, type RecentChangeInput } from '@pooka/agent-core'
 import {
   pageDocumentSchema,
   type ASTNode,
@@ -13,6 +14,7 @@ import {
   type PatchOperation,
   type TransactionResult,
 } from '@pooka/protocol'
+import { createBuiltinToolRegistry } from '@pooka/tool-core'
 import { Button } from '@pooka/ui/components/button'
 import { Input } from '@pooka/ui/components/input'
 import {
@@ -74,6 +76,45 @@ export function PlaygroundShell({ initialDocument }: PlaygroundShellProps) {
     [document, editor.state.selection.selectedNodeId],
   )
   const diagnostics = useMemo(() => validateDocument(document), [document])
+  const tools = useMemo(() => createBuiltinToolRegistry().list(), [])
+  const recentChanges = useMemo<RecentChangeInput[]>(
+    () =>
+      transactions.map((transaction) => ({
+        id: transaction.id,
+        reason: transaction.reason,
+        source: transaction.source,
+        revision: transaction.revision,
+        changedNodeIds: transaction.changedNodeIds,
+        operations: transaction.operations,
+      })),
+    [transactions],
+  )
+  const agentSelection = useMemo(
+    () => ({
+      selectedNodeId: editor.state.selection.selectedNodeId,
+      hoveredNodeId: editor.state.selection.hoveredNodeId,
+      focusedPanel: editor.state.selection.focusedPanel,
+      selectionSource: editor.state.selection.selectionSource,
+    }),
+    [
+      editor.state.selection.focusedPanel,
+      editor.state.selection.hoveredNodeId,
+      editor.state.selection.selectedNodeId,
+      editor.state.selection.selectionSource,
+    ],
+  )
+  const agentContext = useMemo(
+    () =>
+      resolveAgentContext({
+        document,
+        tools,
+        selection: agentSelection,
+        diagnostics,
+        recentChanges,
+        messageCount: 0,
+      }),
+    [agentSelection, diagnostics, document, recentChanges, tools],
+  )
 
   function commitOperations(
     reason: string,
@@ -443,6 +484,7 @@ export function PlaygroundShell({ initialDocument }: PlaygroundShellProps) {
               onMouseEnter={() => editor.actions.focusPanel('chat')}
             >
               <ChatPanel
+                diagnostics={diagnostics}
                 document={document}
                 onDocumentChange={(nextDocument) => {
                   setChangedNodeIds(diffDocumentNodes(document, nextDocument))
@@ -451,6 +493,8 @@ export function PlaygroundShell({ initialDocument }: PlaygroundShellProps) {
                   setSaveState('idle')
                   editor.actions.resetSelection()
                 }}
+                recentChanges={recentChanges}
+                selection={agentSelection}
               />
             </div>
           </Panel>
@@ -488,6 +532,7 @@ export function PlaygroundShell({ initialDocument }: PlaygroundShellProps) {
                 checkpoints={checkpoints}
                 diagnostics={diagnostics}
                 document={document}
+                agentContext={agentContext}
                 onCopyNode={handleCopyNode}
                 onCreateCheckpoint={handleCreateCheckpoint}
                 onDeleteNode={handleDeleteNode}

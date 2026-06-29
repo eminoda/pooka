@@ -288,16 +288,16 @@ Production 补充：
 怎么做：
 
 - [x] 实现基础 `resolveAgentContext()`：DocumentSummary、NodeSummary、ToolSummary。
-- [ ] 设计正式 `AgentContext` 协议版本。
-- [ ] 引入 `SelectionContext`：当前选中节点、父子关系、可用操作。
-- [ ] 引入 `CapabilityContext`：当前用户/节点/feature 可用能力摘要。
-- [ ] 引入 `DataContext`：Query schema、字段 schema、接口返回摘要。
-- [ ] 引入 `ErrorContext`：最近 renderer/runtime/tool diagnostics。
-- [ ] 引入 `RecentChangeContext`：最近 transaction、changedNodeIds、ToolResult。
-- [ ] 支持上下文预算：按任务选择最小必要上下文。
-- [ ] 支持会话持久化与摘要压缩。
-- [ ] 支持 Plan / Execute / Verify 多阶段 Agent。
-- [ ] 支持 Diff Preview 与批量确认。
+- [x] 设计正式 `AgentContext` 协议版本。
+- [x] 引入 `SelectionContext`：当前选中节点、父子关系、可用操作。
+- [x] 引入 `CapabilityContext`：当前用户/节点/feature 可用能力摘要。
+- [x] 引入 `DataContext`：Query schema、字段 schema、接口返回摘要。
+- [x] 引入 `ErrorContext`：最近 renderer/runtime/tool diagnostics。
+- [x] 引入 `RecentChangeContext`：最近 transaction、changedNodeIds、ToolResult。
+- [x] 支持上下文预算：按任务选择最小必要上下文。
+- [x] 支持会话持久化与摘要压缩。
+- [x] 支持 Plan / Execute / Verify 多阶段 Agent。
+- [x] 支持 Diff Preview 与批量确认。
 
 涉及代码范围：
 
@@ -313,6 +313,7 @@ MVP 验收：
 - AI 不读取完整 PageDocument。
 - AI 不发明 node ID；所有目标来自 Context Resolver 或 Tool 查询。
 - Agent 能解释自己将调用哪些工具，以及为什么。
+- MVP 阶段完成结构化上下文、预算裁剪、最近变更摘要、Plan/Execute/Verify 阶段表达和 Diff Preview 摘要；production 阶段继续深化真实会话存储、长会话压缩策略和跨批次审批工作流。
 
 Production 补充：
 

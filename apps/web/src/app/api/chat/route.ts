@@ -1,9 +1,13 @@
-import { resolveAgentContext } from '@pooka/agent-core'
+import {
+  resolveAgentContext,
+  type AgentSelectionInput,
+  type RecentChangeInput,
+} from '@pooka/agent-core'
 import {
   createBuiltinCapabilityRegistry,
   createBuiltinPolicyRegistry,
 } from '@pooka/capability-core'
-import type { PageDocument, ToolResult } from '@pooka/protocol'
+import type { Diagnostic, PageDocument, ToolResult } from '@pooka/protocol'
 import {
   createBuiltinToolRegistry,
   ToolGateway,
@@ -24,6 +28,10 @@ import type { ZodTypeAny } from 'zod'
 interface ChatRequest {
   messages: UIMessage[]
   document: PageDocument
+  selection?: AgentSelectionInput
+  diagnostics?: Diagnostic[]
+  recentChanges?: RecentChangeInput[]
+  messageCount?: number
 }
 
 function resolveModel() {
@@ -56,6 +64,10 @@ export async function POST(request: Request): Promise<Response> {
   const context = resolveAgentContext({
     document: body.document,
     tools: tools.list(),
+    ...(body.selection ? { selection: body.selection } : {}),
+    diagnostics: body.diagnostics ?? [],
+    recentChanges: body.recentChanges ?? [],
+    messageCount: body.messageCount ?? body.messages.length,
   })
 
   const model = resolveModel()

@@ -1,7 +1,8 @@
 'use client'
 
 import { Conversation, Message, PromptInput } from '@pooka/ai-ui'
-import type { PageDocument, ToolResult } from '@pooka/protocol'
+import type { AgentSelectionInput, RecentChangeInput } from '@pooka/agent-core'
+import type { Diagnostic, PageDocument, ToolResult } from '@pooka/protocol'
 import { Button } from '@pooka/ui/components/button'
 import { useChat } from '@ai-sdk/react'
 import { DefaultChatTransport, type UIMessage } from 'ai'
@@ -10,16 +11,28 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 interface ChatPanelProps {
   document: PageDocument
+  selection?: AgentSelectionInput
+  diagnostics?: Diagnostic[]
+  recentChanges?: RecentChangeInput[]
   onDocumentChange(document: PageDocument): void
 }
 
 export function ChatPanel({
   document,
+  selection,
+  diagnostics,
+  recentChanges,
   onDocumentChange,
 }: ChatPanelProps) {
   const [input, setInput] = useState('')
   const documentRef = useRef(document)
+  const selectionRef = useRef(selection)
+  const diagnosticsRef = useRef(diagnostics)
+  const recentChangesRef = useRef(recentChanges)
   documentRef.current = document
+  selectionRef.current = selection
+  diagnosticsRef.current = diagnostics
+  recentChangesRef.current = recentChanges
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
@@ -29,6 +42,10 @@ export function ChatPanel({
             body: {
               messages,
               document: documentRef.current,
+              selection: selectionRef.current,
+              diagnostics: diagnosticsRef.current,
+              recentChanges: recentChangesRef.current,
+              messageCount: messages.length,
             },
           }
         },
