@@ -37,6 +37,7 @@
     "zod": "^3.24.0"
   },
   "devDependencies": {
+    "@iconify-json/lucide": "^1.2.115",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@unocss/postcss": "^66.0.0",

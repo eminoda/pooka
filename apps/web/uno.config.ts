@@ -14,8 +14,19 @@ export default defineConfig({
   },
   presets: [
     presetWind4(),
-    presetIcons(),
+    presetIcons({
+      collections: {
+        lucide: () =>
+          import('@iconify-json/lucide').then((module) => module.icons),
+      },
+    }),
     presetTypography(),
+  ],
+  safelist: [
+    'i-lucide-panel-left-open',
+    'i-lucide-panel-left-close',
+    'i-lucide-panel-right-open',
+    'i-lucide-panel-right-close',
   ],
   shortcuts: {
     'panel-surface': 'rounded-xl border border-border bg-surface shadow-sm',

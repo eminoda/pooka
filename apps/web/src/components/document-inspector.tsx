@@ -5,6 +5,7 @@ import type { ASTNode, Diagnostic, PageDocument, PatchOperation } from '@pooka/p
 import { Button } from '@pooka/ui/components/button'
 import { Checkbox } from '@pooka/ui/components/checkbox'
 import { Input } from '@pooka/ui/components/input'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@pooka/ui/components/tabs'
 import dynamic from 'next/dynamic'
 import { useMemo, useState } from 'react'
 import { DocumentOutline } from './document-outline'
@@ -111,13 +112,56 @@ export function DocumentInspector({
           Viewport：{viewport.device} · Zoom {Math.round(viewport.zoom * 100)}%
         </p>
       </div>
-      <DocumentOutline
-        changedNodeIds={changedNodeIds}
-        document={document}
-        onHoverNode={onHoverNode}
-        onSelectNode={onSelectNode}
-        selection={selection}
-      />
+      <Tabs className="border-b border-border px-3 py-3" defaultValue="outline">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="outline">Outline</TabsTrigger>
+          <TabsTrigger value="page-document">Page Document</TabsTrigger>
+        </TabsList>
+        <TabsContent value="outline">
+          <DocumentOutline
+            changedNodeIds={changedNodeIds}
+            document={document}
+            onHoverNode={onHoverNode}
+            onSelectNode={onSelectNode}
+            selection={selection}
+          />
+        </TabsContent>
+        <TabsContent value="page-document">
+          <section className="rounded-lg border border-border">
+            <div className="border-b border-border px-4 py-2">
+              <h3 className="m-0 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Page Document
+              </h3>
+              <p className="m-0 mt-0.5 text-xs text-muted-foreground">
+                JSON 只读视图
+              </p>
+            </div>
+            <div className="h-72 overflow-hidden">
+              <MonacoEditor
+                height="100%"
+                language="json"
+                options={{
+                  automaticLayout: true,
+                  folding: true,
+                  fontLigatures: true,
+                  fontSize: 13,
+                  lineNumbers: 'on',
+                  minimap: { enabled: false },
+                  padding: { top: 12, bottom: 12 },
+                  readOnly: true,
+                  renderLineHighlight: 'none',
+                  roundedSelection: false,
+                  scrollBeyondLastLine: false,
+                  stickyScroll: { enabled: false },
+                  wordWrap: 'on',
+                }}
+                theme="vs-light"
+                value={value}
+              />
+            </div>
+          </section>
+        </TabsContent>
+      </Tabs>
       <div className="grid max-h-[46vh] gap-3 overflow-auto border-b border-border p-3">
         <PropertiesPanel
           onCopyNode={onCopyNode}
@@ -140,29 +184,6 @@ export function DocumentInspector({
           selectedNode={selectedNode}
           selection={selection}
           transactions={transactions}
-        />
-      </div>
-      <div className="min-h-0 flex-1">
-        <MonacoEditor
-          height="100%"
-          language="json"
-          options={{
-            automaticLayout: true,
-            folding: true,
-            fontLigatures: true,
-            fontSize: 13,
-            lineNumbers: 'on',
-            minimap: { enabled: false },
-            padding: { top: 12, bottom: 12 },
-            readOnly: true,
-            renderLineHighlight: 'none',
-            roundedSelection: false,
-            scrollBeyondLastLine: false,
-            stickyScroll: { enabled: false },
-            wordWrap: 'on',
-          }}
-          theme="vs-light"
-          value={value}
         />
       </div>
     </aside>

@@ -16,6 +16,7 @@ import {
 } from '@pooka/protocol'
 import { createBuiltinToolRegistry } from '@pooka/tool-core'
 import { Button } from '@pooka/ui/components/button'
+import { Drawer, DrawerContent } from '@pooka/ui/components/drawer'
 import { Input } from '@pooka/ui/components/input'
 import {
   Download,
@@ -33,7 +34,7 @@ import {
   PanelGroup,
   PanelResizeHandle,
 } from 'react-resizable-panels'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChatPanel } from './chat-panel'
 import {
   DocumentInspector,
@@ -63,6 +64,36 @@ export function PlaygroundShell({ initialDocument }: PlaygroundShellProps) {
   historyRef.current ??= new DocumentHistory(initialDocument)
   const history = historyRef.current
   const editor = usePlaygroundEditorState()
+  const [isDesktop, setIsDesktop] = useState(false)
+  const [leftPanelOpen, setLeftPanelOpen] = useState(false)
+  const [rightPanelOpen, setRightPanelOpen] = useState(false)
+  const [leftDrawerOpen, setLeftDrawerOpen] = useState(false)
+  const [rightDrawerOpen, setRightDrawerOpen] = useState(false)
+  const lastLayoutRef = useRef<'desktop' | 'mobile' | null>(null)
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(min-width: 1280px)')
+    const updateLayout = (matches: boolean) => {
+      setIsDesktop(matches)
+      const nextLayout: 'desktop' | 'mobile' = matches ? 'desktop' : 'mobile'
+      if (nextLayout === lastLayoutRef.current) return
+      if (nextLayout === 'desktop') {
+        setLeftPanelOpen(true)
+        setRightPanelOpen(true)
+      } else {
+        setLeftPanelOpen(false)
+        setRightPanelOpen(false)
+        setLeftDrawerOpen(false)
+        setRightDrawerOpen(false)
+      }
+      lastLayoutRef.current = nextLayout
+    }
+
+    updateLayout(mediaQuery.matches)
+    const listener = (event: MediaQueryListEvent) => updateLayout(event.matches)
+    mediaQuery.addEventListener('change', listener)
+    return () => mediaQuery.removeEventListener('change', listener)
+  }, [])
 
   const table = useMemo(
     () => findNode(document.root, 'table_users')?.node,
@@ -379,6 +410,84 @@ export function PlaygroundShell({ initialDocument }: PlaygroundShellProps) {
     ])
   }
 
+  function toggleLeftPanel() {
+    if (isDesktop) {
+      setLeftPanelOpen((current) => !current)
+      return
+    }
+    setLeftDrawerOpen(true)
+  }
+
+  function toggleRightPanel() {
+    if (isDesktop) {
+      setRightPanelOpen((current) => !current)
+      return
+    }
+    setRightDrawerOpen(true)
+  }
+
+  function renderChatPanel() {
+    return (
+      <div
+        className="h-full"
+        onFocus={() => editor.actions.focusPanel('chat')}
+        onMouseEnter={() => editor.actions.focusPanel('chat')}
+      >
+        <ChatPanel
+          diagnostics={diagnostics}
+          document={document}
+          onDocumentChange={(nextDocument) => {
+            setChangedNodeIds(diffDocumentNodes(document, nextDocument))
+            historyRef.current = new DocumentHistory(nextDocument)
+            setDocument(nextDocument)
+            setSaveState('idle')
+            editor.actions.resetSelection()
+          }}
+          recentChanges={recentChanges}
+          selection={agentSelection}
+        />
+      </div>
+    )
+  }
+
+  function renderInspectorPanel() {
+    return (
+      <div
+        className="h-full"
+        onFocus={() => editor.actions.focusPanel('inspector')}
+        onMouseEnter={() => editor.actions.focusPanel('inspector')}
+      >
+        <DocumentInspector
+          changedNodeIds={changedNodeIds}
+          checkpoints={checkpoints}
+          diagnostics={diagnostics}
+          document={document}
+          agentContext={agentContext}
+          onCopyNode={handleCopyNode}
+          onCreateCheckpoint={handleCreateCheckpoint}
+          onDeleteNode={handleDeleteNode}
+          onHoverNode={editor.actions.hoverNode}
+          onInsertTextNode={handleInsertTextNode}
+          onMoveNode={handleMoveNode}
+          onSelectNode={(nodeId) => {
+            editor.actions.focusPanel('ast-tree')
+            editor.actions.selectNode(nodeId, 'ast-tree')
+            setRevealRequest((current) => ({
+              nodeId,
+              nonce: (current?.nonce ?? 0) + 1,
+            }))
+          }}
+          onUpdateFeatureConfig={handleUpdateFeatureConfig}
+          onUpdateNodeProps={handleUpdateNodeProps}
+          selectedNode={selectedLocation?.node}
+          selection={editor.state.selection}
+          transactions={transactions}
+          viewport={editor.state.viewport}
+        />
+      </div>
+    )
+  }
+
   return (
     <main className="h-full min-h-0 overflow-hidden px-0 pb-0">
       <div className="flex h-full min-h-0 w-full flex-col">
@@ -397,6 +506,38 @@ export function PlaygroundShell({ initialDocument }: PlaygroundShellProps) {
           </div>
 
           <div className="flex flex-wrap gap-2">
+            <Button
+              aria-label={isDesktop && leftPanelOpen ? '隐藏聊天栏' : '显示聊天栏'}
+              onClick={toggleLeftPanel}
+              size="icon"
+              title={isDesktop && leftPanelOpen ? '隐藏聊天栏' : '显示聊天栏'}
+              variant="secondary"
+            >
+              <span
+                aria-hidden="true"
+                className={`inline-block h-4 w-4 ${
+                  isDesktop && leftPanelOpen
+                    ? 'i-lucide-panel-left-close'
+                    : 'i-lucide-panel-left-open'
+                }`}
+              />
+            </Button>
+            <Button
+              aria-label={isDesktop && rightPanelOpen ? '隐藏检查器' : '显示检查器'}
+              onClick={toggleRightPanel}
+              size="icon"
+              title={isDesktop && rightPanelOpen ? '隐藏检查器' : '显示检查器'}
+              variant="secondary"
+            >
+              <span
+                aria-hidden="true"
+                className={`inline-block h-4 w-4 ${
+                  isDesktop && rightPanelOpen
+                    ? 'i-lucide-panel-right-close'
+                    : 'i-lucide-panel-right-open'
+                }`}
+              />
+            </Button>
             <Button
               disabled={!history.canUndo}
               onClick={handleUndo}
@@ -476,89 +617,104 @@ export function PlaygroundShell({ initialDocument }: PlaygroundShellProps) {
           </div>
         </header>
 
-        <PanelGroup className="min-h-0 flex-1" direction="horizontal">
-          <Panel defaultSize={20} minSize={16}>
-            <div
-              className="h-full"
-              onFocus={() => editor.actions.focusPanel('chat')}
-              onMouseEnter={() => editor.actions.focusPanel('chat')}
-            >
-              <ChatPanel
-                diagnostics={diagnostics}
+        {isDesktop && leftPanelOpen && rightPanelOpen ? (
+          <PanelGroup className="min-h-0 flex-1" direction="horizontal">
+            <Panel defaultSize={20} minSize={16}>
+              {renderChatPanel()}
+            </Panel>
+            <ResizeHandle />
+            <Panel defaultSize={60} minSize={40}>
+              <PreviewPanel
                 document={document}
-                onDocumentChange={(nextDocument) => {
-                  setChangedNodeIds(diffDocumentNodes(document, nextDocument))
-                  historyRef.current = new DocumentHistory(nextDocument)
-                  setDocument(nextDocument)
-                  setSaveState('idle')
-                  editor.actions.resetSelection()
-                }}
-                recentChanges={recentChanges}
-                selection={agentSelection}
-              />
-            </div>
-          </Panel>
-          <ResizeHandle />
-          <Panel defaultSize={60} minSize={40}>
-            <section
-              className="panel-surface h-full min-w-0 overflow-hidden"
-              onFocus={() => editor.actions.focusPanel('preview')}
-              onMouseEnter={() => editor.actions.focusPanel('preview')}
-            >
-              <PreviewFrame
-                document={document}
-                onHoverNode={editor.actions.hoverNode}
-                onHoverOverlayChange={editor.actions.setHoverOverlay}
-                onSelectNode={(nodeId) => {
-                  editor.actions.focusPanel('preview')
-                  editor.actions.selectNode(nodeId, 'preview')
-                }}
-                onSelectedOverlayChange={editor.actions.setSelectedOverlay}
+                editor={editor}
                 revealRequest={revealRequest}
-                selection={editor.state.selection}
-                viewport={editor.state.viewport}
               />
-            </section>
-          </Panel>
-          <ResizeHandle />
-          <Panel defaultSize={20} minSize={16}>
-            <div
-              className="h-full"
-              onFocus={() => editor.actions.focusPanel('inspector')}
-              onMouseEnter={() => editor.actions.focusPanel('inspector')}
-            >
-              <DocumentInspector
-                changedNodeIds={changedNodeIds}
-                checkpoints={checkpoints}
-                diagnostics={diagnostics}
+            </Panel>
+            <ResizeHandle />
+            <Panel defaultSize={20} minSize={16}>
+              {renderInspectorPanel()}
+            </Panel>
+          </PanelGroup>
+        ) : isDesktop && leftPanelOpen ? (
+          <PanelGroup className="min-h-0 flex-1" direction="horizontal">
+            <Panel defaultSize={24} minSize={16}>
+              {renderChatPanel()}
+            </Panel>
+            <ResizeHandle />
+            <Panel defaultSize={76} minSize={55}>
+              <PreviewPanel
                 document={document}
-                agentContext={agentContext}
-                onCopyNode={handleCopyNode}
-                onCreateCheckpoint={handleCreateCheckpoint}
-                onDeleteNode={handleDeleteNode}
-                onHoverNode={editor.actions.hoverNode}
-                onInsertTextNode={handleInsertTextNode}
-                onMoveNode={handleMoveNode}
-                onSelectNode={(nodeId) => {
-                  editor.actions.focusPanel('ast-tree')
-                  editor.actions.selectNode(nodeId, 'ast-tree')
-                  setRevealRequest((current) => ({
-                    nodeId,
-                    nonce: (current?.nonce ?? 0) + 1,
-                  }))
-                }}
-                onUpdateFeatureConfig={handleUpdateFeatureConfig}
-                onUpdateNodeProps={handleUpdateNodeProps}
-                selectedNode={selectedLocation?.node}
-                selection={editor.state.selection}
-                transactions={transactions}
-                viewport={editor.state.viewport}
+                editor={editor}
+                revealRequest={revealRequest}
               />
-            </div>
-          </Panel>
-        </PanelGroup>
+            </Panel>
+          </PanelGroup>
+        ) : isDesktop && rightPanelOpen ? (
+          <PanelGroup className="min-h-0 flex-1" direction="horizontal">
+            <Panel defaultSize={76} minSize={55}>
+              <PreviewPanel
+                document={document}
+                editor={editor}
+                revealRequest={revealRequest}
+              />
+            </Panel>
+            <ResizeHandle />
+            <Panel defaultSize={24} minSize={16}>
+              {renderInspectorPanel()}
+            </Panel>
+          </PanelGroup>
+        ) : (
+          <div className="min-h-0 flex-1">
+            <PreviewPanel
+              document={document}
+              editor={editor}
+              revealRequest={revealRequest}
+            />
+          </div>
+        )}
+
+        <Drawer onOpenChange={setLeftDrawerOpen} open={!isDesktop && leftDrawerOpen}>
+          <DrawerContent className="w-[min(92vw,520px)] p-3" side="left">
+            <div className="h-full min-h-0">{renderChatPanel()}</div>
+          </DrawerContent>
+        </Drawer>
+        <Drawer onOpenChange={setRightDrawerOpen} open={!isDesktop && rightDrawerOpen}>
+          <DrawerContent className="w-[min(92vw,560px)] p-3" side="right">
+            <div className="h-full min-h-0">{renderInspectorPanel()}</div>
+          </DrawerContent>
+        </Drawer>
       </div>
     </main>
+  )
+}
+
+interface PreviewPanelProps {
+  document: PageDocument
+  editor: ReturnType<typeof usePlaygroundEditorState>
+  revealRequest: { nodeId: string; nonce: number } | null
+}
+
+function PreviewPanel({ document, editor, revealRequest }: PreviewPanelProps) {
+  return (
+    <section
+      className="panel-surface h-full min-w-0 overflow-hidden"
+      onFocus={() => editor.actions.focusPanel('preview')}
+      onMouseEnter={() => editor.actions.focusPanel('preview')}
+    >
+      <PreviewFrame
+        document={document}
+        onHoverNode={editor.actions.hoverNode}
+        onHoverOverlayChange={editor.actions.setHoverOverlay}
+        onSelectNode={(nodeId) => {
+          editor.actions.focusPanel('preview')
+          editor.actions.selectNode(nodeId, 'preview')
+        }}
+        onSelectedOverlayChange={editor.actions.setSelectedOverlay}
+        revealRequest={revealRequest}
+        selection={editor.state.selection}
+        viewport={editor.state.viewport}
+      />
+    </section>
   )
 }
 
