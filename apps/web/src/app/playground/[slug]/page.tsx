@@ -18,15 +18,42 @@ interface PlaygroundPageProps {
   }>
 }
 
+const sampleModes = ['crud', 'create', 'detail', 'edit'] as const
+type SampleMode = typeof sampleModes[number]
+
+function toSampleMode(value?: string): SampleMode | undefined {
+  if (!value) return undefined
+  return sampleModes.find((mode) => mode === value)
+}
+
 export default async function PlaygroundPage({
   params,
   searchParams,
 }: PlaygroundPageProps) {
   const { slug } = await params
   const { sample, template: templateKind, title } = await searchParams
+  const sampleMode = toSampleMode(
+    slug === 'crud'
+      ? templateKind ?? sample ?? 'crud'
+      : sample ?? slug,
+  )
 
-  if (slug === 'crud') {
-    return <PlaygroundShell initialDocument={buildSampleDocument('crud')} />
+  if (sampleMode) {
+    return (
+      <PlaygroundShell
+        key={`sample:${sampleMode}`}
+        initialDocument={buildSampleDocument(sampleMode)}
+        templateSwitcher={{
+          current: sampleMode,
+          items: [
+            { key: 'crud', label: 'CRUD', href: '/playground/crud?template=crud' },
+            { key: 'create', label: 'Create', href: '/playground/crud?template=create' },
+            { key: 'detail', label: 'Detail', href: '/playground/crud?template=detail' },
+            { key: 'edit', label: 'Edit', href: '/playground/crud?template=edit' },
+          ],
+        }}
+      />
+    )
   }
 
   const inferredTemplate = templateKind
@@ -61,7 +88,12 @@ export default async function PlaygroundPage({
     notFound()
   }
 
-  return <PlaygroundShell initialDocument={initialDocument} />
+  return (
+    <PlaygroundShell
+      key={`doc:${initialDocument.documentId}:${initialDocument.revision}`}
+      initialDocument={initialDocument}
+    />
+  )
 }
 
 function getTemplateByDocumentId(documentId: string) {

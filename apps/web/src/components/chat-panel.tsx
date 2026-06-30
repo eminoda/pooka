@@ -66,7 +66,7 @@ export function ChatPanel({
   const streaming = status === 'submitted' || status === 'streaming'
 
   return (
-    <section className="panel-surface flex min-h-[620px] min-w-0 flex-col overflow-hidden">
+    <section className="panel-surface flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
       <header className="flex items-center gap-2 border-b border-border px-4 py-3">
         <Sparkles className="text-primary" size={16} />
         <div>

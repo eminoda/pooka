@@ -195,6 +195,13 @@ export function createCrudDocument(): PageDocument {
                     group: 'primary',
                     tone: 'primary',
                   },
+                  {
+                    id: 'create_user_page',
+                    label: '新增用户（页面）',
+                    actionId: 'action_navigate_create_page',
+                    group: 'primary',
+                    tone: 'secondary',
+                  },
                 ],
               },
               features: [
@@ -282,7 +289,10 @@ export function createCrudDocument(): PageDocument {
                   version: 1,
                   config: {
                     actions: [
+                      { id: 'detail', label: '详情（弹框）', tone: 'default' },
+                      { id: 'detail_page', label: '详情（页面）', tone: 'default' },
                       { id: 'edit', label: '编辑', tone: 'default' },
+                      { id: 'edit_page', label: '编辑（页面）', tone: 'default' },
                       { id: 'delete', label: '删除', tone: 'destructive' },
                     ],
                   },
@@ -453,6 +463,45 @@ export function createCrudDocument(): PageDocument {
             },
           ],
         },
+        {
+          id: 'dialog_detail_user',
+          type: 'dialog',
+          version: 1,
+          props: {
+            title: '用户详情',
+            description: '默认展示弹框模式。可切换到页面模式进入 RESTful 详情页。',
+            triggerLabel: '查看详情',
+            triggerMode: 'external',
+          },
+          children: [
+            {
+              id: 'card_user_detail_dialog',
+              type: 'card',
+              version: 1,
+              props: {
+                title: '用户详情概览',
+                description: '这里展示只读信息，可扩展审计记录、生命周期信息等。',
+              },
+              children: [
+                {
+                  id: 'descriptions_user_detail_dialog',
+                  type: 'descriptions',
+                  version: 1,
+                  props: {
+                    title: '摘要信息',
+                    columns: 2,
+                    items: [
+                      { key: 'mode', label: '展示模式', value: 'Dialog (default)' },
+                      { key: 'resource', label: '资源路由', value: '/playground/crud?template=detail&recordId={id}' },
+                      { key: 'editable', label: '是否可编辑', value: '否（只读）' },
+                      { key: 'source', label: '来源', value: 'CRUD 行操作触发' },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
       ],
     },
     dataSources: [
@@ -490,6 +539,14 @@ export function createCrudDocument(): PageDocument {
         version: 1,
         input: {
           dialogId: 'dialog_create_user',
+        },
+      },
+      {
+        id: 'action_navigate_create_page',
+        type: 'runtime.navigate',
+        version: 1,
+        input: {
+          to: '/playground/crud?template=create',
         },
       },
       {
@@ -585,11 +642,46 @@ export function createCrudDocument(): PageDocument {
         },
       },
       {
+        id: 'action_navigate_edit_page',
+        type: 'runtime.navigate',
+        version: 1,
+        input: {
+          to: '/playground/crud?template=edit&recordId={id}',
+          whenActionId: 'edit_page',
+        },
+      },
+      {
         id: 'action_close_edit_dialog',
         type: 'runtime.dialog.close',
         version: 1,
         input: {
           dialogId: 'dialog_edit_user',
+        },
+      },
+      {
+        id: 'action_open_detail_dialog',
+        type: 'runtime.dialog.open',
+        version: 1,
+        input: {
+          dialogId: 'dialog_detail_user',
+          whenActionId: 'detail',
+        },
+      },
+      {
+        id: 'action_close_detail_dialog',
+        type: 'runtime.dialog.close',
+        version: 1,
+        input: {
+          dialogId: 'dialog_detail_user',
+        },
+      },
+      {
+        id: 'action_navigate_detail_page',
+        type: 'runtime.navigate',
+        version: 1,
+        input: {
+          to: '/playground/crud?template=detail&recordId={id}',
+          whenActionId: 'detail_page',
         },
       },
       {
@@ -703,8 +795,11 @@ export function createCrudDocument(): PageDocument {
         sourceNodeId: 'table_users',
         event: 'table.rowAction',
         actions: [
+          'action_open_detail_dialog',
+          'action_navigate_detail_page',
           'action_fill_edit_form',
           'action_open_edit_dialog',
+          'action_navigate_edit_page',
           'action_delete_feedback',
         ],
       },
@@ -722,6 +817,12 @@ export function createCrudDocument(): PageDocument {
         sourceNodeId: 'dialog_edit_user',
         event: 'dialog.closeRequest',
         actions: ['action_close_edit_dialog'],
+      },
+      {
+        id: 'event_close_detail_dialog',
+        sourceNodeId: 'dialog_detail_user',
+        event: 'dialog.closeRequest',
+        actions: ['action_close_detail_dialog'],
       },
       {
         id: 'event_open_user_insights_drawer',

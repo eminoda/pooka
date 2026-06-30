@@ -85,6 +85,7 @@ export interface RuntimeServices {
   }): Promise<unknown>
   invalidateQuery(queryId: string): Promise<void> | void
   readQuery(queryId: string): unknown
+  navigate?(to: string): Promise<void> | void
   context?: Record<string, unknown>
 }
 
@@ -199,6 +200,31 @@ export function createBuiltinRuntimeActionRegistry() {
         text,
       },
     })
+  })
+  registry.register('runtime.navigate', (action, event, _store, services) => {
+    if (!matchesActionIdFilter(action.input?.whenActionId, event)) return
+    const payload =
+      typeof event?.payload === 'object' && event.payload !== null
+        ? (event.payload as Record<string, unknown>)
+        : undefined
+    const rowId = payload?.row && typeof payload.row === 'object'
+      ? (payload.row as Record<string, unknown>).id
+      : undefined
+    const template = String(action.input?.to ?? '')
+    const to = template.includes('{id}')
+      ? template.replace('{id}', encodeURIComponent(String(rowId ?? '')))
+      : template
+    if (!to) return
+    if (services.navigate) {
+      return services.navigate(to)
+    }
+    if (
+      typeof window !== 'undefined' &&
+      window.location &&
+      typeof window.location.assign === 'function'
+    ) {
+      window.location.assign(to)
+    }
   })
   return registry
 }

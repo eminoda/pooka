@@ -18,13 +18,17 @@ import { createBuiltinToolRegistry } from '@pooka/tool-core'
 import { Button } from '@pooka/ui/components/button'
 import { Drawer, DrawerContent } from '@pooka/ui/components/drawer'
 import { Input } from '@pooka/ui/components/input'
+import { NativeSelect, NativeSelectOption } from '@pooka/ui/components/native-select'
 import {
   Download,
   GripVertical,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
   Plus,
   Redo2,
   Save,
-  Sparkles,
   Trash2,
   Undo2,
   Upload,
@@ -34,7 +38,7 @@ import {
   PanelGroup,
   PanelResizeHandle,
 } from 'react-resizable-panels'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { ChatPanel } from './chat-panel'
 import {
   DocumentInspector,
@@ -46,9 +50,17 @@ import { PreviewFrame } from './preview-frame'
 
 interface PlaygroundShellProps {
   initialDocument: PageDocument
+  templateSwitcher?: {
+    current: 'crud' | 'create' | 'detail' | 'edit'
+    items: Array<{
+      key: 'crud' | 'create' | 'detail' | 'edit'
+      label: string
+      href: string
+    }>
+  }
 }
 
-export function PlaygroundShell({ initialDocument }: PlaygroundShellProps) {
+export function PlaygroundShell({ initialDocument, templateSwitcher }: PlaygroundShellProps) {
   const [document, setDocument] = useState(initialDocument)
   const [sequence, setSequence] = useState(1)
   const [changedNodeIds, setChangedNodeIds] = useState<string[]>([])
@@ -65,14 +77,14 @@ export function PlaygroundShell({ initialDocument }: PlaygroundShellProps) {
   const history = historyRef.current
   const editor = usePlaygroundEditorState()
   const [isDesktop, setIsDesktop] = useState(false)
-  const [leftPanelOpen, setLeftPanelOpen] = useState(false)
-  const [rightPanelOpen, setRightPanelOpen] = useState(false)
+  const [leftPanelOpen, setLeftPanelOpen] = useState(true)
+  const [rightPanelOpen, setRightPanelOpen] = useState(true)
   const [leftDrawerOpen, setLeftDrawerOpen] = useState(false)
   const [rightDrawerOpen, setRightDrawerOpen] = useState(false)
   const lastLayoutRef = useRef<'desktop' | 'mobile' | null>(null)
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia('(min-width: 1280px)')
+    const mediaQuery = window.matchMedia('(min-width: 1024px)')
     const updateLayout = (matches: boolean) => {
       setIsDesktop(matches)
       const nextLayout: 'desktop' | 'mobile' = matches ? 'desktop' : 'mobile'
@@ -197,7 +209,7 @@ export function PlaygroundShell({ initialDocument }: PlaygroundShellProps) {
           version: 1,
           props: {
             field: `custom${next}`,
-            title: `自定义列 ${next}`,
+            title: `Custom column ${next}`,
             valueType: 'text',
           },
         },
@@ -488,134 +500,38 @@ export function PlaygroundShell({ initialDocument }: PlaygroundShellProps) {
     )
   }
 
+  function renderPreviewPanel() {
+    return (
+      <PreviewPanel
+        document={document}
+        editor={editor}
+        historyCanRedo={history.canRedo}
+        historyCanUndo={history.canUndo}
+        importRef={importRef}
+        isDesktop={isDesktop}
+        leftPanelOpen={leftPanelOpen}
+        onAddColumn={handleAddColumn}
+        onExport={handleExport}
+        onImport={handleImport}
+        onRedo={handleRedo}
+        onRemoveLastColumn={handleRemoveLastColumn}
+        onSave={handleSave}
+        onToggleLeftPanel={toggleLeftPanel}
+        onToggleRightPanel={toggleRightPanel}
+        onUndo={handleUndo}
+        revealRequest={revealRequest}
+        rightPanelOpen={rightPanelOpen}
+        saveState={saveState}
+        tableColumnCount={table?.children?.length ?? 0}
+        templateSwitcher={templateSwitcher}
+      />
+    )
+  }
+
   return (
     <main className="h-full min-h-0 overflow-hidden px-0 pb-0">
       <div className="flex h-full min-h-0 w-full flex-col">
-        <header className="mb-4 shrink-0 flex flex-col gap-4 px-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <div className="mb-1 flex items-center gap-2 text-primary">
-              <Sparkles size={18} />
-              <span className="text-sm font-semibold">Pooka MVP</span>
-            </div>
-            <h1 className="m-0 text-2xl font-bold tracking-tight">
-              PageDocument 实时演示
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              当前 revision：{document.revision} · TableColumn 作为独立 AST 节点存在
-            </p>
-          </div>
 
-          <div className="flex flex-wrap gap-2">
-            <Button
-              aria-label={isDesktop && leftPanelOpen ? '隐藏聊天栏' : '显示聊天栏'}
-              onClick={toggleLeftPanel}
-              size="icon"
-              title={isDesktop && leftPanelOpen ? '隐藏聊天栏' : '显示聊天栏'}
-              variant="secondary"
-            >
-              <span
-                aria-hidden="true"
-                className={`inline-block h-4 w-4 ${
-                  isDesktop && leftPanelOpen
-                    ? 'i-lucide-panel-left-close'
-                    : 'i-lucide-panel-left-open'
-                }`}
-              />
-            </Button>
-            <Button
-              aria-label={isDesktop && rightPanelOpen ? '隐藏检查器' : '显示检查器'}
-              onClick={toggleRightPanel}
-              size="icon"
-              title={isDesktop && rightPanelOpen ? '隐藏检查器' : '显示检查器'}
-              variant="secondary"
-            >
-              <span
-                aria-hidden="true"
-                className={`inline-block h-4 w-4 ${
-                  isDesktop && rightPanelOpen
-                    ? 'i-lucide-panel-right-close'
-                    : 'i-lucide-panel-right-open'
-                }`}
-              />
-            </Button>
-            <Button
-              disabled={!history.canUndo}
-              onClick={handleUndo}
-              variant="secondary"
-            >
-              <Undo2 size={16} />
-              撤销
-            </Button>
-            {(['desktop', 'tablet', 'mobile'] as const).map((device) => (
-              <Button
-                key={device}
-                onClick={() => editor.actions.updateViewport({ device })}
-                variant={editor.state.viewport.device === device ? 'default' : 'secondary'}
-              >
-                {device}
-              </Button>
-            ))}
-            <Button
-              disabled={!history.canRedo}
-              onClick={handleRedo}
-              variant="secondary"
-            >
-              <Redo2 size={16} />
-              重做
-            </Button>
-            <Button onClick={handleAddColumn}>
-              <Plus size={16} />
-              添加列
-            </Button>
-            <Button
-              disabled={(table?.children?.length ?? 0) <= 1}
-              onClick={handleRemoveLastColumn}
-              variant="secondary"
-            >
-              <Trash2 size={16} />
-              删除末列
-            </Button>
-            <Button
-              disabled={saveState === 'saving'}
-              onClick={handleSave}
-              variant="secondary"
-            >
-              <Save size={16} />
-              {saveState === 'saving'
-                ? '保存中'
-                : saveState === 'saved'
-                  ? '已保存'
-                  : saveState === 'error'
-                    ? '保存失败'
-                    : '保存'}
-            </Button>
-            <Button
-              onClick={() => importRef.current?.click()}
-              variant="secondary"
-            >
-              <Upload size={16} />
-              导入
-            </Button>
-            <Input
-              accept="application/json"
-              className="hidden"
-              onChange={(event) => {
-                const file = event.target.files?.[0]
-                if (file) void handleImport(file)
-                event.target.value = ''
-              }}
-              ref={importRef}
-              type="file"
-            />
-            <Button
-              onClick={handleExport}
-              variant="secondary"
-            >
-              <Download size={16} />
-              导出
-            </Button>
-          </div>
-        </header>
 
         {isDesktop && leftPanelOpen && rightPanelOpen ? (
           <PanelGroup className="min-h-0 flex-1" direction="horizontal">
@@ -624,11 +540,7 @@ export function PlaygroundShell({ initialDocument }: PlaygroundShellProps) {
             </Panel>
             <ResizeHandle />
             <Panel defaultSize={60} minSize={40}>
-              <PreviewPanel
-                document={document}
-                editor={editor}
-                revealRequest={revealRequest}
-              />
+              {renderPreviewPanel()}
             </Panel>
             <ResizeHandle />
             <Panel defaultSize={20} minSize={16}>
@@ -642,21 +554,13 @@ export function PlaygroundShell({ initialDocument }: PlaygroundShellProps) {
             </Panel>
             <ResizeHandle />
             <Panel defaultSize={76} minSize={55}>
-              <PreviewPanel
-                document={document}
-                editor={editor}
-                revealRequest={revealRequest}
-              />
+              {renderPreviewPanel()}
             </Panel>
           </PanelGroup>
         ) : isDesktop && rightPanelOpen ? (
           <PanelGroup className="min-h-0 flex-1" direction="horizontal">
             <Panel defaultSize={76} minSize={55}>
-              <PreviewPanel
-                document={document}
-                editor={editor}
-                revealRequest={revealRequest}
-              />
+              {renderPreviewPanel()}
             </Panel>
             <ResizeHandle />
             <Panel defaultSize={24} minSize={16}>
@@ -665,11 +569,7 @@ export function PlaygroundShell({ initialDocument }: PlaygroundShellProps) {
           </PanelGroup>
         ) : (
           <div className="min-h-0 flex-1">
-            <PreviewPanel
-              document={document}
-              editor={editor}
-              revealRequest={revealRequest}
-            />
+            {renderPreviewPanel()}
           </div>
         )}
 
@@ -691,29 +591,242 @@ export function PlaygroundShell({ initialDocument }: PlaygroundShellProps) {
 interface PreviewPanelProps {
   document: PageDocument
   editor: ReturnType<typeof usePlaygroundEditorState>
+  historyCanRedo: boolean
+  historyCanUndo: boolean
+  importRef: RefObject<HTMLInputElement | null>
+  isDesktop: boolean
+  leftPanelOpen: boolean
+  onAddColumn(): void
+  onExport(): void
+  onImport(file: File): Promise<void>
+  onRedo(): void
+  onRemoveLastColumn(): void
+  onSave(): void
+  onToggleLeftPanel(): void
+  onToggleRightPanel(): void
+  onUndo(): void
   revealRequest: { nodeId: string; nonce: number } | null
+  rightPanelOpen: boolean
+  saveState: 'idle' | 'saving' | 'saved' | 'error'
+  tableColumnCount: number
+  templateSwitcher?: PlaygroundShellProps['templateSwitcher']
 }
 
-function PreviewPanel({ document, editor, revealRequest }: PreviewPanelProps) {
+function PreviewPanel({
+  document,
+  editor,
+  historyCanRedo,
+  historyCanUndo,
+  importRef,
+  isDesktop,
+  leftPanelOpen,
+  onAddColumn,
+  onExport,
+  onImport,
+  onRedo,
+  onRemoveLastColumn,
+  onSave,
+  onToggleLeftPanel,
+  onToggleRightPanel,
+  onUndo,
+  revealRequest,
+  rightPanelOpen,
+  saveState,
+  tableColumnCount,
+  templateSwitcher,
+}: PreviewPanelProps) {
+  const leftToggleLabel = isDesktop && leftPanelOpen ? 'Hide Pooka Chat' : 'Show Pooka Chat'
+  const rightToggleLabel =
+    isDesktop && rightPanelOpen ? 'Hide Document Inspector' : 'Show Document Inspector'
+  const saveLabel =
+    saveState === 'saving'
+      ? 'Saving'
+      : saveState === 'saved'
+        ? 'Saved'
+        : saveState === 'error'
+          ? 'Save failed'
+          : 'Save'
+
   return (
     <section
-      className="panel-surface h-full min-w-0 overflow-hidden"
+      className="panel-surface flex h-full min-w-0 flex-col overflow-hidden"
       onFocus={() => editor.actions.focusPanel('preview')}
       onMouseEnter={() => editor.actions.focusPanel('preview')}
     >
-      <PreviewFrame
-        document={document}
-        onHoverNode={editor.actions.hoverNode}
-        onHoverOverlayChange={editor.actions.setHoverOverlay}
-        onSelectNode={(nodeId) => {
-          editor.actions.focusPanel('preview')
-          editor.actions.selectNode(nodeId, 'preview')
-        }}
-        onSelectedOverlayChange={editor.actions.setSelectedOverlay}
-        revealRequest={revealRequest}
-        selection={editor.state.selection}
-        viewport={editor.state.viewport}
-      />
+      <div className="shrink-0 border-b border-border bg-background/95 px-3 py-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-1 rounded-md border border-border bg-muted/30 p-1">
+            <Button
+              aria-label={leftToggleLabel}
+              onClick={onToggleLeftPanel}
+              size="icon-sm"
+              title={leftToggleLabel}
+              variant={leftPanelOpen ? 'secondary' : 'ghost'}
+            >
+              {isDesktop && leftPanelOpen ? (
+                <PanelLeftClose size={16} />
+              ) : (
+                <PanelLeftOpen size={16} />
+              )}
+            </Button>
+            <Button
+              aria-label={rightToggleLabel}
+              onClick={onToggleRightPanel}
+              size="icon-sm"
+              title={rightToggleLabel}
+              variant={rightPanelOpen ? 'secondary' : 'ghost'}
+            >
+              {isDesktop && rightPanelOpen ? (
+                <PanelRightClose size={16} />
+              ) : (
+                <PanelRightOpen size={16} />
+              )}
+            </Button>
+          </div>
+
+          {templateSwitcher ? (
+            <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+              Template
+              <NativeSelect
+                aria-label="Template type"
+                className="min-w-28 bg-background"
+                onChange={(event) => {
+                  const next = templateSwitcher.items.find(
+                    (item) => item.key === event.currentTarget.value,
+                  )
+                  if (next && next.key !== templateSwitcher.current) {
+                    window.location.assign(next.href)
+                  }
+                }}
+                size="sm"
+                value={templateSwitcher.current}
+              >
+                {templateSwitcher.items.map((item) => (
+                  <NativeSelectOption key={item.key} value={item.key}>
+                    {item.label}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </label>
+          ) : null}
+
+          <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+            Device
+            <NativeSelect
+              aria-label="Device type"
+              className="min-w-28 bg-background"
+              onChange={(event) =>
+                editor.actions.updateViewport({
+                  device: event.currentTarget.value as 'desktop' | 'tablet' | 'mobile',
+                })
+              }
+              size="sm"
+              value={editor.state.viewport.device}
+            >
+              <NativeSelectOption value="desktop">desktop</NativeSelectOption>
+              <NativeSelectOption value="tablet">tablet</NativeSelectOption>
+              <NativeSelectOption value="mobile">mobile</NativeSelectOption>
+            </NativeSelect>
+          </label>
+
+          <div className="h-6 w-px bg-border" />
+
+          <div className="flex flex-wrap items-center gap-1">
+            <Button
+              disabled={!historyCanUndo}
+              onClick={onUndo}
+              size="sm"
+              variant="secondary"
+            >
+              <Undo2 size={16} />
+              Undo
+            </Button>
+            <Button
+              disabled={!historyCanRedo}
+              onClick={onRedo}
+              size="sm"
+              variant="secondary"
+            >
+              <Redo2 size={16} />
+              Redo
+            </Button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1">
+            <Button onClick={onAddColumn} size="sm">
+              <Plus size={16} />
+              Add column
+            </Button>
+            <Button
+              disabled={tableColumnCount <= 1}
+              onClick={onRemoveLastColumn}
+              size="sm"
+              variant="secondary"
+            >
+              <Trash2 size={16} />
+              Remove last
+            </Button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1">
+            <Button
+              aria-label={saveLabel}
+              disabled={saveState === 'saving'}
+              onClick={onSave}
+              size="icon-sm"
+              title={saveLabel}
+              variant="secondary"
+            >
+              <Save size={16} />
+            </Button>
+            <Button
+              aria-label="Import"
+              onClick={() => importRef.current?.click()}
+              size="icon-sm"
+              title="Import"
+              variant="secondary"
+            >
+              <Upload size={16} />
+            </Button>
+            <Input
+              accept="application/json"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                if (file) void onImport(file)
+                event.target.value = ''
+              }}
+              ref={importRef}
+              type="file"
+            />
+            <Button
+              aria-label="Export"
+              onClick={onExport}
+              size="icon-sm"
+              title="Export"
+              variant="secondary"
+            >
+              <Download size={16} />
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <div className="min-h-0 flex-1">
+        <PreviewFrame
+          document={document}
+          onHoverNode={editor.actions.hoverNode}
+          onHoverOverlayChange={editor.actions.setHoverOverlay}
+          onSelectNode={(nodeId) => {
+            editor.actions.focusPanel('preview')
+            editor.actions.selectNode(nodeId, 'preview')
+          }}
+          onSelectedOverlayChange={editor.actions.setSelectedOverlay}
+          revealRequest={revealRequest}
+          selection={editor.state.selection}
+          viewport={editor.state.viewport}
+        />
+      </div>
     </section>
   )
 }

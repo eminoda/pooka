@@ -105,6 +105,10 @@ export function buildDocumentFromTemplate(
 }
 
 export function buildSampleDocument(sample?: string): PageDocument {
-  if (sample === 'crud' || !sample) return createCrudDocument()
+  if (!sample || sample === 'crud') return createCrudDocument()
+  if (sample === 'create') return createCreateDocument({ title: 'Create User' })
+  if (sample === 'detail') return createDetailDocument({ title: 'Detail User' })
+  if (sample === 'edit') return createEditDocument({ title: 'Edit User' })
+  if (sample === 'list') return createListDocument({ title: 'Users List' })
   return createCrudDocument()
 }

@@ -24,7 +24,6 @@ interface ShellCrumb {
 }
 
 const navItems = [
-  { href: '/example/crud', label: 'Example' },
   { href: '/templates', label: 'Templates' },
   { href: '/guide/new', label: 'New Page' },
   { href: '/playground/crud', label: 'Playground' },
@@ -32,27 +31,15 @@ const navItems = [
 ]
 
 function getBreadcrumbs(pathname: string): ShellCrumb[] {
-  if (pathname === '/example' || pathname === '/example/crud') {
-    return [{ label: 'Example' }, { label: 'CRUD' }]
-  }
-
-  if (pathname.startsWith('/example/')) {
-    const kind = pathname.split('/')[2] ?? ''
-    return [
-      { label: 'Example', href: '/example/crud' },
-      { label: kind ? kind.toUpperCase() : 'CRUD' },
-    ]
-  }
-
   if (pathname === '/templates') {
-    return [{ label: 'Templates' }, { label: 'Center' }]
+    return [{ label: 'Templates' }, { label: 'Showcase' }]
   }
 
   if (pathname.startsWith('/templates/')) {
     const kind = pathname.split('/')[2] ?? ''
     return [
       { label: 'Templates', href: '/templates' },
-      { label: kind ? kind.toUpperCase() : 'Preview' },
+      { label: kind ? kind.toUpperCase() : 'CRUD' },
     ]
   }
 
@@ -123,7 +110,7 @@ export function ProductShell({ children }: ProductShellProps) {
           )}
         >
           <div className="flex min-w-0 items-center gap-3">
-            <Link className="text-base font-semibold tracking-tight" href="/example/crud">
+            <Link className="text-base font-semibold tracking-tight" href="/templates">
               Pooka
             </Link>
             <Badge variant="outline">MVP</Badge>
@@ -133,7 +120,6 @@ export function ProductShell({ children }: ProductShellProps) {
             {navItems.map((item) => {
               const active =
                 pathname === item.href ||
-                (item.href === '/example/crud' && pathname.startsWith('/example')) ||
                 (item.href === '/templates' && pathname.startsWith('/templates')) ||
                 (item.href === '/guide/new' && pathname.startsWith('/guide')) ||
                 (item.href === '/playground/crud' &&
@@ -157,33 +143,30 @@ export function ProductShell({ children }: ProductShellProps) {
         </div>
       </header>
 
-      <div
-        className={cn(
-          'mx-auto w-full py-4',
-          fullWidth ? 'max-w-none px-4' : 'max-w-[1600px] px-5 md:px-8',
-        )}
-      >
-        <Breadcrumb>
-          <BreadcrumbList>
-            {breadcrumbs.map((item, index) => (
-              <div className="contents" key={`${item.label}-${index}`}>
-                <BreadcrumbItem>
-                  {index === breadcrumbs.length - 1 ? (
-                    <BreadcrumbPage>{item.label}</BreadcrumbPage>
-                  ) : item.href ? (
-                    <BreadcrumbLink asChild>
-                      <Link href={item.href}>{item.label}</Link>
-                    </BreadcrumbLink>
-                  ) : (
-                    <BreadcrumbPage>{item.label}</BreadcrumbPage>
-                  )}
-                </BreadcrumbItem>
-                {index < breadcrumbs.length - 1 ? <BreadcrumbSeparator /> : null}
-              </div>
-            ))}
-          </BreadcrumbList>
-        </Breadcrumb>
-      </div>
+      {!fullWidth ? (
+        <div className="mx-auto w-full max-w-[1600px] px-5 py-4 md:px-8">
+          <Breadcrumb>
+            <BreadcrumbList>
+              {breadcrumbs.map((item, index) => (
+                <div className="contents" key={`${item.label}-${index}`}>
+                  <BreadcrumbItem>
+                    {index === breadcrumbs.length - 1 ? (
+                      <BreadcrumbPage>{item.label}</BreadcrumbPage>
+                    ) : item.href ? (
+                      <BreadcrumbLink asChild>
+                        <Link href={item.href}>{item.label}</Link>
+                      </BreadcrumbLink>
+                    ) : (
+                      <BreadcrumbPage>{item.label}</BreadcrumbPage>
+                    )}
+                  </BreadcrumbItem>
+                  {index < breadcrumbs.length - 1 ? <BreadcrumbSeparator /> : null}
+                </div>
+              ))}
+            </BreadcrumbList>
+          </Breadcrumb>
+        </div>
+      ) : null}
 
       <div
         className={cn(
